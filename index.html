@@ -1,0 +1,1464 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Alert Riordino</title>
+<meta name="description" content="Controllo di riordino e sovrascorta: carica il file Excel giornaliero e ottieni gli alert. I dati restano nel tuo browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%F0%9F%93%A6%3C/text%3E%3C/svg%3E">
+<style>
+:root{
+  --navy:#1F3864; --navy2:#2A4A82; --ink:#1B2433; --muted:#6B7689; --line:#E3E8F0; --bg:#F3F5F9; --card:#fff;
+  --blue:#2F6FEB; --blue-soft:#E8F0FE;
+  --red:#D93F4B; --red-soft:#FDECEE; --violet:#7048E8; --violet-soft:#EFEAFD; --green:#1F9D63; --green-soft:#E4F6EC;
+  --amber:#C77700; --amber-soft:#FFF3D6; --gray:#6B7689; --gray-soft:#EEF1F6;
+  --th-bg:#F7F9FC;--th-ink:#55617A;--hover:#F5F8FE;--rowline:#EEF1F6;--cellbg:#FFFBE8;--warn-border:#F2D58E;--warn-ink:#7A4B00;--bad-border:#F3B9BF;--bad-ink:#8C1D28;--calo-bg:#E7F1FB;--calo-ink:#2563A8;--r:14px; --shadow:0 1px 2px rgba(20,32,60,.05),0 6px 20px rgba(20,32,60,.06);
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:"Segoe UI",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;color:var(--ink);background:var(--bg);font-size:13.5px;-webkit-font-smoothing:antialiased}
+#app{display:flex;height:100vh}
+button,input,select{font:inherit;color:inherit}
+.side{width:236px;background:linear-gradient(180deg,#1F3864 0%,#172B4D 100%);color:#fff;display:flex;flex-direction:column;padding:20px 14px;flex:none}
+.brand{display:flex;gap:11px;align-items:center;padding:4px 8px 22px}
+.logo{width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,#5B8DEF,#2F6FEB);display:grid;place-items:center;font-weight:800;letter-spacing:.5px;box-shadow:0 4px 12px rgba(47,111,235,.45)}
+.brand b{display:block;font-size:15px}.brand span{font-size:11px;opacity:.65}
+#nav{display:flex;flex-direction:column;gap:3px}
+.nav-item{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:10px;color:#C9D4EA;cursor:pointer;border:0;background:none;text-align:left;font-size:14px;transition:.15s}
+.nav-item svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.nav-item:hover{background:rgba(255,255,255,.08);color:#fff}
+.nav-item.active{background:rgba(255,255,255,.14);color:#fff;font-weight:600}
+.nav-item .badge{margin-left:auto;background:var(--red);color:#fff;font-size:11px;font-weight:700;border-radius:20px;padding:1px 8px}
+.side-foot{margin-top:auto;display:flex;flex-direction:column;gap:12px}
+.data-status{font-size:12px;color:#C9D4EA;background:rgba(255,255,255,.07);border-radius:10px;padding:10px 12px;line-height:1.45}
+.data-status b{color:#fff;word-break:break-all}
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.top{display:flex;justify-content:space-between;align-items:center;padding:20px 28px 10px;gap:20px}
+.top h1{margin:0;font-size:22px;letter-spacing:-.2px}.top p{margin:3px 0 0;color:var(--muted)}
+.top-actions{display:flex;gap:10px;align-items:center}
+.search{position:relative}.search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);width:16px;height:16px;fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round}
+.search input{width:310px;padding:9px 12px 9px 34px;border:1px solid var(--line);border-radius:10px;background:var(--card);outline:none}
+.search input:focus{border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-soft)}
+.btn{padding:9px 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600;transition:.15s}
+.btn:hover{border-color:#C9D2E3;background:var(--hover)}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}.btn.primary:hover{background:#2560D4}
+.btn.danger{color:var(--red)}.btn.block{width:100%}.btn.small{padding:5px 11px;font-size:12.5px}
+.content{flex:1;overflow:auto;padding:8px 28px 28px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-bottom:18px}
+.card{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);padding:16px 18px}
+.kpi{cursor:pointer;border:1px solid transparent;transition:.15s}.kpi:hover{transform:translateY(-1px);border-color:var(--line)}
+.kpi .n{font-size:30px;font-weight:700;letter-spacing:-1px;line-height:1.1}.kpi .l{color:var(--muted);margin-top:4px;font-size:12.5px}
+.kpi.red .n{color:var(--red)}.kpi.violet .n{color:var(--violet)}.kpi.green .n{color:var(--green)}.kpi.amber .n{color:var(--amber)}.kpi.gray .n{color:var(--gray)}
+.panel{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);margin-bottom:18px;overflow:hidden}
+.panel-h{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line);gap:12px;flex-wrap:wrap}
+.panel-h h3{margin:0;font-size:15px}.panel-h small{color:var(--muted)}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pill{padding:6px 13px;border-radius:20px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:12.5px;font-weight:600;color:var(--muted);transition:.15s}
+.pill:hover{border-color:#C0CBE0}.pill.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.pill .c{opacity:.7;margin-left:5px;font-weight:500}
+select.sel{padding:7px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);outline:none}
+.tbl-wrap{overflow:auto;max-height:calc(100vh - 290px)}
+.panel.fit .tbl-wrap{max-height:none}
+table.t{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
+.t th{position:sticky;top:0;background:var(--th-bg);color:var(--th-ink);font-weight:600;text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap;cursor:pointer;user-select:none;z-index:2;font-size:12px}
+.t th.num,.t td.num{text-align:right}
+.t th .ar{opacity:.4;margin-left:4px;font-size:10px}
+.t td{padding:9px 12px;border-bottom:1px solid var(--rowline);white-space:nowrap;max-width:320px;overflow:hidden;text-overflow:ellipsis}
+.t tbody tr{cursor:pointer;transition:background .1s}.t tbody tr:hover{background:var(--hover)}
+.t td.dim{color:var(--muted)}.t td.strong{font-weight:600}
+.chip{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11.5px;font-weight:700;letter-spacing:.2px}
+.chip.RIORDINA{background:var(--red-soft);color:var(--red)}.chip.SOVRASCORTA{background:var(--violet-soft);color:var(--violet)}
+.chip.OK{background:var(--green-soft);color:var(--green)}.chip.NESSUN{background:var(--gray-soft);color:var(--gray)}
+.chip.TREND{background:var(--amber-soft);color:var(--amber)}.chip.CALO{background:var(--calo-bg);color:var(--calo-ink)}.chip.STAB{background:var(--gray-soft);color:var(--gray)}
+.chip.warn{background:var(--amber-soft);color:var(--amber)}.chip.bad{background:var(--red-soft);color:var(--red)}.chip.good{background:var(--green-soft);color:var(--green)}
+.neg{color:var(--red);font-weight:600}.pos{color:var(--green);font-weight:600}
+.empty{display:grid;place-items:center;text-align:center;min-height:62vh}
+.drop{border:2px dashed #B9C6E0;border-radius:22px;background:var(--card);padding:54px 70px;max-width:620px;cursor:pointer;transition:.2s}
+.drop:hover,.drop.over{border-color:var(--blue);background:var(--blue-soft)}
+.drop svg{width:54px;height:54px;fill:none;stroke:var(--blue);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.drop h2{margin:14px 0 6px;font-size:21px}.drop p{margin:0;color:var(--muted);line-height:1.5}
+.alert-box{background:var(--amber-soft);border:1px solid var(--warn-border);color:var(--warn-ink);border-radius:12px;padding:11px 16px;margin-bottom:16px;line-height:1.5}
+.alert-box.bad{background:var(--red-soft);border-color:var(--bad-border);color:var(--bad-ink)}
+.grid2{display:grid;grid-template-columns:2fr 1fr;gap:18px;align-items:start}
+.trucks{padding:6px 18px 14px}
+.truck{padding:11px 0;border-bottom:1px solid var(--rowline)}.truck:last-child{border:0}
+.truck .h{display:flex;justify-content:space-between;gap:10px;font-weight:600}.truck .s{color:var(--muted);font-size:12.5px;margin-top:3px}
+.bar{height:7px;border-radius:6px;background:var(--gray-soft);margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--blue);border-radius:6px}
+.bar.full i{background:var(--green)}
+.drawer{position:fixed;top:0;right:-560px;width:540px;height:100vh;background:var(--card);box-shadow:-12px 0 40px rgba(20,32,60,.18);transition:right .25s;z-index:30;overflow:auto;padding:24px 26px}
+.drawer.open{right:0}
+.drawer h2{margin:0 0 4px;font-size:18px;padding-right:34px}.drawer .sub{color:var(--muted);margin-bottom:14px}
+.drawer .x{position:absolute;top:16px;right:18px;border:0;background:var(--gray-soft);width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:16px}
+.sec{margin-top:20px}.sec h4{margin:0 0 10px;font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted)}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px}.kv div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed var(--rowline);padding:5px 0}.kv span{color:var(--muted)}.kv b{font-weight:600;text-align:right}
+.scen{margin:10px 0}.scen .row{display:flex;justify-content:space-between;font-weight:600;margin-bottom:5px}.scen .row span{color:var(--muted);font-weight:500}
+.track{position:relative;height:12px;background:var(--gray-soft);border-radius:8px}
+.track .fill{position:absolute;left:0;top:0;bottom:0;border-radius:8px;background:var(--blue)}
+.track .lt{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--red)}
+.track .fill.bad{background:var(--red)}.track .fill.ok{background:var(--green)}.track .fill.over{background:var(--violet)}
+.legend{font-size:12px;color:var(--muted);margin-top:6px}
+.modal-wrap{position:fixed;inset:0;background:rgba(18,28,50,.45);display:none;place-items:center;z-index:50}
+.modal-wrap.open{display:grid}
+.modal{background:var(--card);border-radius:18px;width:min(720px,92vw);max-height:90vh;overflow:auto;padding:24px 26px;box-shadow:0 30px 80px rgba(0,0,0,.3)}
+.modal h3{margin:0 0 4px;font-size:18px}.modal .hint{color:var(--muted);margin:0 0 16px}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}.form label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted);font-weight:600}
+.form label.wide{grid-column:1/-1}.form input,.form select{padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--card);outline:none;font-weight:400;color:var(--ink)}
+.form input:focus,.form select:focus{border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-soft)}
+.modal .actions{display:flex;justify-content:space-between;margin-top:20px;gap:10px}.modal .actions div{display:flex;gap:10px}
+input.cell{width:84px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;text-align:right;background:var(--cellbg);outline:none}
+input.cell:focus{border-color:var(--blue);background:var(--card)}
+input.cell.empty{background:var(--amber-soft);border-color:var(--warn-border)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}.tag{display:inline-flex;align-items:center;gap:6px;background:var(--blue-soft);color:var(--blue);padding:5px 6px 5px 12px;border-radius:20px;font-weight:600}
+.tag button{border:0;background:rgba(47,111,235,.15);width:20px;height:20px;border-radius:50%;cursor:pointer;color:var(--blue);line-height:1}
+.pform{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;padding:18px}
+.pform .p{display:flex;flex-direction:column;gap:5px}.pform .p b{font-size:13px}.pform .p small{color:var(--muted);line-height:1.4}
+.pform input,.pform select{padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--card);outline:none;max-width:200px}
+.drop-overlay{position:fixed;inset:0;background:rgba(47,111,235,.88);color:#fff;display:none;place-items:center;z-index:99;text-align:center;font-size:22px}
+.drop-overlay.show{display:grid}.drop-overlay svg{width:70px;height:70px;fill:none;stroke:#fff;stroke-width:1.5;display:block;margin:0 auto 14px;stroke-linecap:round;stroke-linejoin:round}
+.toasts{position:fixed;bottom:22px;right:22px;display:flex;flex-direction:column;gap:10px;z-index:80}
+.toast{background:#1B2433;color:#fff;padding:12px 18px;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.25);max-width:420px;line-height:1.45;animation:in .25s}
+.toast.err{background:#B42332}.toast.ok{background:#177A4D}
+@keyframes in{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}
+.more{padding:12px;text-align:center}
+.note{color:var(--muted);font-size:12.5px;padding:10px 18px}
+@media (max-width:1250px){.grid2{grid-template-columns:1fr}.search input{width:220px}}
+
+.t td.fw{max-width:230px}.t td.free{max-width:none}
+.trucks{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:0 28px}
+
+html[data-theme="dark"]{
+  --bg:#0E1424;--card:#172036;--ink:#E7ECF7;--muted:#93A1BD;--line:#26314C;--blue:#5B8DEF;--blue-soft:rgba(91,141,239,.18);
+  --red:#FF7B85;--red-soft:rgba(255,107,118,.15);--violet:#B39DFF;--violet-soft:rgba(165,139,255,.18);--green:#4FD197;--green-soft:rgba(70,201,138,.15);
+  --amber:#F4B650;--amber-soft:rgba(242,176,74,.16);--gray:#9AA7C2;--gray-soft:rgba(152,165,191,.15);
+  --th-bg:#1B2640;--th-ink:#A9B6D0;--hover:#1E2A45;--rowline:#222D47;--cellbg:rgba(242,176,74,.13);--warn-border:rgba(242,176,74,.4);--warn-ink:#F4C679;
+  --bad-border:rgba(255,107,118,.4);--bad-ink:#FF9CA4;--calo-bg:rgba(91,141,239,.18);--calo-ink:#9DBBFF;
+  --shadow:0 1px 2px rgba(0,0,0,.35),0 6px 20px rgba(0,0,0,.28);color-scheme:dark;
+}
+html[data-theme="dark"] .side{background:linear-gradient(180deg,#14213D 0%,#0E1830 100%)}
+html[data-theme="dark"] .drop{border-color:#33415F}
+html[data-theme="dark"] .btn:hover{border-color:#3A4A6C}
+html[data-theme="dark"] .pill.on{background:#5B8DEF;border-color:#5B8DEF;color:#0E1424}
+html[data-theme="dark"] .btn.primary{color:#fff}
+html[data-theme="dark"] .drawer{box-shadow:-12px 0 40px rgba(0,0,0,.55)}
+html[data-theme="dark"] .modal-wrap{background:rgba(4,8,18,.65)}
+html[data-theme="dark"] .toast{background:#2A3858}
+html[data-theme="dark"] .t th{border-bottom-color:var(--line)}
+html[data-theme="dark"] select option{background:#172036;color:#E7ECF7}
+html[data-theme="dark"] .tag button{background:rgba(91,141,239,.3)}
+
+/* ---- rifiniture v1.2 ---- */
+*{scrollbar-width:thin;scrollbar-color:#B9C3D8 transparent}
+::-webkit-scrollbar{width:11px;height:11px}::-webkit-scrollbar-thumb{background:#C3CCDE;border-radius:8px;border:3px solid transparent;background-clip:content-box}
+html[data-theme="dark"] ::-webkit-scrollbar-thumb{background:#34415F;background-clip:content-box;border:3px solid transparent}
+.t td,.t th{font-variant-numeric:tabular-nums}
+.search input{padding-right:30px}
+#searchClear{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:var(--gray-soft);color:var(--muted);width:20px;height:20px;border-radius:50%;cursor:pointer;line-height:1;font-size:14px}
+.nav-item .lbl{flex:1;white-space:nowrap}.nav-item .badge.amber{background:#C77700}
+.ds-h{font-size:11px;text-transform:uppercase;letter-spacing:.8px;opacity:.65;margin-bottom:4px}
+.data-status b{display:block;font-size:12.5px;margin-bottom:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;word-break:normal}
+.data-status .ds-s{opacity:.8;line-height:1.5}.data-status a{display:inline-block;margin-top:6px;color:#9DBBFF;font-size:12px}
+.card.kpi{position:relative;overflow:hidden}.card.kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--line)}
+.kpi.red::before{background:var(--red)}.kpi.violet::before{background:var(--violet)}.kpi.green::before{background:var(--green)}.kpi.amber::before{background:var(--amber)}.kpi.gray::before{background:var(--gray)}.kpi.blue::before{background:var(--blue)}.kpi.dark::before{background:#7B1113}
+.kpi.dark .n{color:#B3282D}.kpi.blue .n{color:var(--blue)}html[data-theme="dark"] .kpi.dark .n{color:#FF8D93}
+.kpi .s{color:var(--muted);font-size:11.5px;margin-top:6px}
+.cards{grid-template-columns:repeat(4,1fr)}@media (max-width:980px){.cards{grid-template-columns:repeat(2,1fr)}}
+.alert-box a{color:inherit;font-weight:700}
+.t td.artc,.t th:first-child{position:sticky;left:0;z-index:1;background:var(--card);min-width:300px;max-width:340px}
+.t th:first-child{z-index:3;background:var(--th-bg)}
+.t td.artc{box-shadow:1px 0 0 var(--rowline)}
+.t tbody tr:hover td.artc{background:var(--hover)}
+.t.static td:first-child,.t.static th:first-child{position:static;min-width:0;box-shadow:none;background:inherit}
+.t.static tbody tr{cursor:default}.t.static tbody tr:hover{background:transparent}
+.art{display:flex;flex-direction:column;gap:2px;min-width:0}.art b{font-weight:600;overflow:hidden;text-overflow:ellipsis}.art span{color:var(--muted);font-size:11.5px;overflow:hidden;text-overflow:ellipsis}
+.t tr.band td{background:var(--th-bg);color:var(--ink);padding:8px 12px;font-size:12.5px;border-bottom:1px solid var(--line);position:sticky;left:0;max-width:none;cursor:default}
+.t tr.band:hover{background:transparent}
+.t tr.band .bn{margin-left:12px;color:var(--muted);font-weight:500}.t tr.band .bn i{font-style:normal;color:var(--red);font-weight:700}
+.chip{white-space:nowrap}
+.chip.FINIRE{background:var(--blue-soft);color:var(--blue)}.chip.ANNULLA{background:#B3282D;color:#fff}
+.chip.NCG{background:var(--amber-soft);color:var(--amber)}
+.t td.num{text-align:right}.t td.strong b,.t td.strong{font-weight:700}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:var(--card);padding:7px 13px;cursor:pointer;font-weight:600;font-size:12.5px;color:var(--muted)}
+.seg button.on{background:var(--navy);color:#fff}html[data-theme="dark"] .seg button.on{background:var(--blue);color:#0E1424}
+.panel-h h3{font-size:15px;letter-spacing:-.1px}
+.busy{position:fixed;inset:0;background:rgba(14,20,36,.45);display:none;place-items:center;z-index:90;color:#fff;font-size:15px;flex-direction:column;gap:14px}
+.busy.show{display:flex;align-items:center;justify-content:center}
+.spin{width:38px;height:38px;border-radius:50%;border:4px solid rgba(255,255,255,.3);border-top-color:#fff;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.drop-ico{width:74px;height:74px;border-radius:22px;background:var(--blue-soft);display:grid;place-items:center;margin:0 auto}.drop-ico svg{width:36px;height:36px}
+.drop{text-align:center;padding:44px 64px}
+.steps{list-style:none;counter-reset:s;padding:0;margin:26px 0 0;display:flex;gap:14px;text-align:left}
+.steps li{counter-increment:s;flex:1;background:var(--bg);border-radius:12px;padding:12px 14px;font-size:12.5px;color:var(--muted);line-height:1.4}
+.steps li::before{content:counter(s);display:block;width:22px;height:22px;border-radius:50%;background:var(--blue);color:#fff;text-align:center;line-height:22px;font-weight:700;margin-bottom:8px;font-size:12px}
+.modal{width:min(780px,94vw)}
+.pl-stats{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:16px 0}
+.pl-stats div{background:var(--bg);border-radius:12px;padding:10px 12px}.pl-stats b{display:block;font-size:20px}.pl-stats span{color:var(--muted);font-size:11.5px}
+.pl-stats div.w b{color:var(--amber)}
+.t.mini td,.t.mini th{padding:6px 10px;cursor:default}.t.mini th{position:static}
+.modal button[disabled],.btn[disabled]{opacity:.45;cursor:not-allowed}
+.top h1{font-size:23px}
+.panel-h{min-height:56px}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+html[data-density="compatto"] .t td{padding:4px 10px}html[data-density="compatto"] .t th{padding:7px 10px}
+html[data-density="compatto"] .art{gap:0}html[data-density="compatto"] .art span{font-size:11px}
+html[data-density="compatto"] .t tr.band td{padding:5px 10px}
+.tbl-wrap{max-height:calc(100vh - 250px)}
+.panel.fit .tbl-wrap{max-height:70vh}
+.ds-sync{margin-top:9px;padding-top:8px;border-top:1px solid rgba(255,255,255,.12);font-size:11.5px;opacity:.8;line-height:1.4}
+
+.modal.wide{width:min(1120px,96vw)}
+.pl-cols{background:var(--bg);border-radius:10px;padding:9px 12px;font-size:12.5px;color:var(--muted);margin-bottom:8px}.pl-cols b{color:var(--ink)}
+.pl-det{margin:0 0 10px}.pl-det summary{cursor:pointer;color:var(--blue);font-weight:600;font-size:12.5px;margin-bottom:10px}
+.pl-opts{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;margin:6px 0 4px}.ck{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer}.ck input{width:auto}
+.pl-tbl{max-height:38vh;border:1px solid var(--line);border-radius:12px}.pl-tbl th{position:sticky;top:0}
+.t.mini td.amb{color:var(--amber);font-weight:600}.cd{display:inline-block;padding:2px 8px;border-radius:12px;background:var(--gray-soft);font-weight:600;font-size:12px;margin-right:3px}.cd.y{background:var(--green-soft);color:var(--green)}.cd.n{background:var(--red-soft);color:var(--red)}
+.pl-stats div.bad b{color:var(--red)}
+.t.mini td.free{white-space:normal;max-width:300px}
+.modal .actions{position:sticky;bottom:-24px;background:var(--card);padding:12px 0 4px;margin-top:14px}
+.empty-planner{margin:18px 0 0;color:var(--muted)}.empty-planner a,.alert-box a{color:var(--blue);font-weight:700}.empty{flex-direction:column}
+
+/* ---- versione web: area sicura, schermi stretti ---- */
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html,body{height:100%}#app{height:100%}
+.drawer{padding-top:calc(24px + env(safe-area-inset-top,0px))}
+@media (max-width:860px){
+  #app{flex-direction:column}
+  .side{width:100%;flex-direction:row;flex-wrap:wrap;align-items:center;padding:8px 10px;gap:8px}
+  .brand{padding:0 6px 0 0}.brand span{display:none}.brand b{display:none}
+  #nav{flex-direction:row;flex-wrap:wrap}.nav-item{padding:8px 10px;white-space:nowrap}.nav-item svg{display:none}
+  .side-foot{margin:0;width:100%}.data-status{display:none}.kv{grid-template-columns:1fr}
+  .top{flex-direction:column;align-items:stretch;padding:14px 14px 6px}.top-actions{flex-wrap:wrap}.search{flex:1}.search input{width:100%}
+  .content{padding:8px 14px 24px}.drawer{width:100vw;right:-100vw}.pl-stats{grid-template-columns:repeat(3,1fr)}.form{grid-template-columns:1fr}
+  .steps{flex-direction:column}.drop{padding:30px 22px}
+}
+
+</style>
+</head>
+<body>
+
+<div id="app">
+  <aside class="side">
+    <div class="brand"><div class="logo">AR</div><div><b>Alert Riordino</b><span>controllo scorte e sovrascorta</span></div></div>
+    <nav id="nav"></nav>
+    <div class="side-foot">
+      <div id="dataStatus" class="data-status"></div>
+      <button class="btn primary block" id="btnLoad">Carica nuovi dati</button>
+      <input type="file" id="fileInput" accept=".xlsx,.xls,.xlsm,.csv" hidden>
+      <input type="file" id="plFile" accept=".xlsx,.xls,.xlsm,.csv" hidden>
+    </div>
+  </aside>
+  <main class="main">
+    <header class="top">
+      <div><h1 id="title"></h1><p id="subtitle"></p></div>
+      <div class="top-actions">
+        <div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="search" placeholder="Cerca fornitore, prodotto, codice..." autocomplete="off"><button id="searchClear" title="Cancella" style="display:none">×</button></div>
+        <button class="btn" id="btnExport">Esporta Excel</button>
+      </div>
+    </header>
+    <section id="content" class="content"></section>
+  </main>
+</div>
+<div id="dropOverlay" class="drop-overlay"><div><svg viewBox="0 0 24 24"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><b>Rilascia il file per caricare i dati</b></div></div>
+<div id="busy" class="busy"><div class="spin"></div><span id="busyMsg"></span></div>
+<div id="drawer" class="drawer"></div>
+<div id="modal" class="modal-wrap"></div>
+<div id="toasts" class="toasts"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<script>
+window.DEFAULT_SETTINGS = {"params": {"weekend": "SI", "settCorso": "C-1", "sogliaTrend": 0.3, "minTrend": 3, "filtri": "SI", "sovrascorta": 21, "scortaArrivo": 10, "minGgProiezione": 3}, "categorie": ["1909", "BBB", "SSS", "sd", "spct"], "fornitori": [], "leadTimeRef": {}};
+
+</script>
+<script>
+/* Motore di calcolo ALERT RIORDINO - replica la logica del modello Excel (fogli REPORT, FORNITORI, RIORDINO, SUMMARY) */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.Engine = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  const EPOCH = Date.UTC(1899, 11, 30);
+  const DAYS = ['LUN', 'MAR', 'MER', 'GIO', 'VEN', 'SAB', 'DOM'];
+
+  // ---- utilità "alla Excel"
+  const isNum = (x) => typeof x === 'number' && isFinite(x);
+  const N = (x) => (isNum(x) ? x : 0);                       // funzione N()
+  const toNum = (x) => {                                      // cella usata in un calcolo
+    if (isNum(x)) return x;
+    if (typeof x === 'string' && x.trim() !== '' && isFinite(Number(x.replace(',', '.')))) return Number(x.replace(',', '.'));
+    return 0;
+  };
+  const blank = (x) => x === null || x === undefined || x === '';
+  const dow = (serial) => { const d = new Date(EPOCH + Math.floor(serial) * 864e5).getUTCDay(); return d === 0 ? 7 : d; }; // WEEKDAY(,2)
+  const workday = (start, days) => {
+    let d = Math.floor(start);
+    if (days === 0) return d;
+    const step = days > 0 ? 1 : -1;
+    let left = Math.abs(days);
+    while (left > 0) { d += step; if (dow(d) < 6) left--; }
+    return d;
+  };
+  const todaySerial = (dt) => { const d = dt || new Date(); return Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - EPOCH) / 864e5); };
+  const serialToDate = (s) => new Date(EPOCH + s * 864e5);
+  const toSerial = (x) => {                                   // date lette da file: numero, Date o testo gg/mm/aaaa
+    if (isNum(x)) return x;
+    if (x instanceof Date) return (Date.UTC(x.getFullYear(), x.getMonth(), x.getDate()) - EPOCH) / 864e5;
+    if (typeof x === 'string') {
+      const m = x.trim().match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);
+      if (m) { let y = +m[3]; if (y < 100) y += 2000; return (Date.UTC(y, +m[2] - 1, +m[1]) - EPOCH) / 864e5; }
+    }
+    return 0;
+  };
+  const key = (x) => (blank(x) ? '' : String(x).trim());
+  const ceilTo = (x, sig) => Math.ceil(x / sig - 1e-12) * sig;
+  const roundUp = (x) => Math.ceil(x - 1e-12);
+
+  // posizioni colonne in DATI_ORIGINE (0-based)
+  const C = { A: 0, B: 1, C: 2, D: 3, E: 4, H: 7, I: 8, J: 9, K: 10, L: 11, N: 13, O: 14, P: 15, X: 23, Y: 24, AB: 27, AC: 28, AE: 30, AF: 31, AG: 32, AH: 33, AI: 34, AJ: 35, AK: 36, BH: 59 };
+
+  const DEFAULT_PARAMS = { usaLTFornitore: 'SI', weekend: 'SI', settCorso: 'C-1', sogliaTrend: 0.3, minTrend: 3, filtri: 'SI', sovrascorta: 21, scortaArrivo: 10, minGgProiezione: 3 };
+
+  // ---- riconoscimento del foglio caricato
+  function locateTable(rows) {
+    for (let r = 0; r < Math.min(rows.length, 30); r++) {
+      const row = rows[r] || [];
+      const k = String(row[C.K] || '').replace(/\s+/g, ' ').toLowerCase();
+      const c = String(row[C.C] || '').replace(/\s+/g, '').toLowerCase();
+      if (k.indexOf('prodotto') === 0 && c.indexOf('fornitore') >= 0) return r;
+    }
+    return -1;
+  }
+
+  // ---- calcolo principale
+  function compute(dataRows, settings, today) {
+    const P = Object.assign({}, DEFAULT_PARAMS, settings.params || {});
+    const V = today;
+    const wk = P.weekend === 'SI';
+    const forn = settings.fornitori || [];
+    const fornIdx = new Map(); forn.forEach((f, i) => { const k = key(f.code); if (k && !fornIdx.has(k)) fornIdx.set(k, i); });
+    const cats = new Set((settings.categorie || []).map((c) => key(c).toLowerCase()).filter(Boolean));
+    const ltRef = settings.leadTimeRef || {};
+    const out = [];
+
+    for (let i = 0; i < dataRows.length; i++) {
+      const s = dataRows[i];
+      const prod = key(s[C.K]);
+      if (prod === '' || prod === 'SPEARCT') continue;
+      const r = { _src: i };
+      r.A = s[C.A]; r.B = s[C.B]; r.C = s[C.C]; r.D = s[C.D]; r.E = s[C.E];
+      r.F = s[C.H]; r.K = s[C.H]; r.G = s[C.I];
+      r.H = blank(s[C.J]) ? 0 : s[C.J];
+      const stt = String(blank(s[C.J]) ? '' : s[C.J]).trim().toUpperCase();
+      r.stato = stt === 'A' ? 'A' : (stt === 'F' ? 'F' : '0');   // 0 = normale, F = a finire, A = annullato
+      r.I = prod; r.J = blank(s[C.L]) ? '' : String(s[C.L]);
+      const L = toNum(s[C.O]); r.L = L;
+      const M = toNum(s[C.AE]); r.M = M;
+      r.Nn = blank(s[C.BH]) ? 0 : s[C.BH];
+      const lt = ltRef[prod]; r.O = isNum(lt) && lt > 0 ? lt : null; r.ltFonte = r.O !== null ? 'referenza' : '';
+      if (r.O === null && P.usaLTFornitore !== 'NO') {                     // lead time del fornitore (dal planner) per le referenze senza lead time proprio
+        const fi0 = fornIdx.get(key(s[C.C])); const ltf = fi0 === undefined ? 0 : toNum(forn[fi0].lt);
+        if (ltf > 0) { r.O = ltf; r.ltFonte = 'fornitore'; }
+      }
+      const Pc = N(toNum(s[C.X])); r.P = Pc;
+      r.Q = N(toNum(s[C.Y])) === 0 ? null : Math.floor(toSerial(s[C.Y]));
+      const Rc = N(toNum(s[C.AB])); r.R = Rc;
+      r.S = N(toNum(s[C.AC])) === 0 ? null : Math.floor(toSerial(s[C.AC]));
+      r.T = Math.max(0, N(toNum(s[C.P])) - Pc - Rc);
+      const U = L + Pc + Rc; r.U = U;
+      r.V = V;
+      const d7 = M / 7;
+      r.W = M <= 0 ? null : Math.max(0, L) / d7;
+      const d1 = (Pc === 0 || r.Q === null) ? 0 : Math.max(0, r.Q - V);
+      const d2 = (Rc === 0 || r.S === null) ? 0 : Math.max(0, r.S - V);
+      if (M > 0) {
+        r.AR = Math.min(d1, d2); r.AS = d1 <= d2 ? Pc : Rc; r.AT = Math.max(d1, d2); r.AU = d1 <= d2 ? Rc : Pc;
+        r.AV = Math.max(0, L - d7 * r.AR) + r.AS;
+        r.AW = Math.max(0, r.AV - d7 * (r.AT - r.AR)) + r.AU;
+        r.Y = r.AT + r.AW / d7;
+        r.AH = Math.max(0, r.AR - Math.max(0, L) / d7);
+        r.AI = Math.max(0, r.AT - (r.AR + r.AV / d7));
+        r.X = (Pc === 0 || r.Q === null) ? r.W : Math.max(0, r.Q - V) + (Math.max(0, L - d7 * Math.max(0, r.Q - V)) + Pc) / d7;
+      } else { r.AR = r.AS = r.AT = r.AU = r.AV = r.AW = r.Y = r.AH = r.AI = r.X = null; }
+      r.Z = r.O === null ? null : (wk ? workday(V, r.O) : V + r.O);
+      const lead = r.Z === null ? null : r.Z - V;
+      r.AA = (r.W === null || r.Z === null) ? null : r.W - lead;
+      r.AB = (r.X === null || r.Z === null) ? null : r.X - lead;
+      r.AC = (r.Y === null || r.Z === null) ? null : r.Y - lead;
+      // ALERT
+      if (M <= 0) r.AD = 'NESSUN CONSUMO';
+      else if (r.AC === null) r.AD = '';
+      else if (r.AC < 7) r.AD = 'RIORDINA';
+      else if (r.AC > P.sovrascorta) r.AD = 'SOVRASCORTA';
+      else r.AD = 'OK';
+      r.ADx = '';
+      if (r.stato === 'F') {                                  // a finire: mai riordinare; a giacenza 0 va reso A (annullato)
+        r.AD = L <= 0 ? 'DA ANNULLARE' : 'A FINIRE';
+        r.ADx = r.AD;
+        r.inArrivo = r.P + r.R + r.T;                           // colli ancora in arrivo (da verificare prima di annullare)
+      } else if (r.stato === 'A') {                            // annullato: nessun alert di riordino
+        r.AD = 'ANNULLATO'; r.ADx = 'ANNULLATO';
+      } else if (r.AD === 'NESSUN CONSUMO') {                  // senza consumo: specifico la giacenza di oggi
+        r.ADx = L > 0 ? 'NESSUN CONSUMO · GIACENZA ' + Math.round(L) : 'NESSUN CONSUMO · GIACENZA 0';
+      } else r.ADx = r.AD;
+      r.AE = r.AD === 'RIORDINA' ? roundUp(Math.max(0, d7 * (lead + 7) - U)) : null;
+      if (r.AD === 'RIORDINA') {
+        r.AF = wk ? Math.max(workday(V - 1, 1), workday(workday(V + Math.floor(r.Y) + 1, -1), -r.O)) : V + Math.max(0, Math.floor(r.AC));
+        r.AG = wk ? workday(r.AF, r.O) : r.AF + r.O;
+      } else { r.AF = null; r.AG = null; }
+      // ritmo recente
+      const cc = P.settCorso === 'C-1';
+      r.AJ = Math.max(0, N(toNum(s[cc ? C.AK : C.AF])));
+      r.AK = Math.max(0, N(toNum(s[cc ? C.AJ : C.AG])));
+      r.AL = Math.max(0, N(toNum(s[cc ? C.AI : C.AH])));
+      const ed = Math.min(5.5, dow(V) - 1);
+      r.AM = ed >= P.minGgProiezione ? (r.AK + r.AL + r.AJ / ed * 5.5) / 3 : (r.AK + r.AL) / 2;
+      r.AN = M <= 0 ? null : r.AM / M - 1;
+      r.AP = (U === null || r.Z === null || r.AM <= 0) ? null : U / (r.AM / 7) - lead;
+      if (M <= 0) r.AO = r.AM >= P.minTrend ? 'CONSUMO NUOVO' : '';
+      else if (Math.max(M, r.AM) < P.minTrend) r.AO = '';
+      else if (r.AN >= P.sogliaTrend) r.AO = ((r.AD === 'OK' || r.AD === 'SOVRASCORTA') && N(r.AP) < 7) ? 'TREND + ANTICIPA RIORDINO' : 'TREND + AUMENTO';
+      else if (r.AN <= -P.sogliaTrend) r.AO = 'TREND - CALO';
+      else r.AO = 'STABILE';
+      if (r.stato === 'F' || r.stato === 'A') r.AO = '';
+      const trendPlus = r.AO.slice(0, 7) === 'TREND +';
+      r.AQ = (!trendPlus || r.AP === null) ? null : (r.AP < 7 ? roundUp(Math.max(0, r.AM / 7 * (lead + 7) - U)) : null);
+      // riprogrammazione consegne in sovrascorta
+      r.BE = null; r.BF = null; r.BC = null; r.BD = null;
+      if (r.AD === 'SOVRASCORTA' && !trendPlus && M > 0) {
+        const cand = (x) => (wk ? workday(V + Math.floor(x - P.scortaArrivo) + 1, -1) : V + Math.floor(x - P.scortaArrivo));
+        if (N(r.AS) > 0) { const c1 = cand(Math.max(0, L) / d7); r.BE = c1 > V + r.AR ? c1 : null; }
+        if (N(r.AU) > 0) { const c2 = cand(r.AR + r.AV / d7); r.BF = c2 > V + r.AT ? c2 : null; }
+        if (N(r.AS) + N(r.AU) === 0) { r.BC = cand(r.Y); r.BD = wk ? workday(r.BC, -r.O) : r.BC - r.O; }
+      }
+      r.AY = r.BE !== null ? V + r.AR : (r.BF !== null ? V + r.AT : null);
+      r.AZ = r.BE !== null ? r.BE : (r.BF !== null ? r.BF : null);
+      r.BA = r.AZ === null ? null : r.AZ - r.AY;
+      r.BB = r.BE !== null ? r.AS : (r.BF !== null ? r.AU : null);
+      // fornitore, vincoli, pallet
+      const fk = key(r.C); const fi = fornIdx.has(fk) ? fornIdx.get(fk) : null; r.BP = fi;
+      const catOk = key(r.K) !== '' && cats.has(key(r.K).toLowerCase());
+      const okNorm = r.stato === '0' && (blank(r.H) || (isNum(r.H) && r.H === 0)) && catOk;
+      r.BG = (P.filtri === 'NO' || (fi !== null && (okNorm || r.stato === 'F'))) ? 1 : 0;
+      let vinc = '';
+      if (fi !== null) {
+        const f = forn[fi];
+        if (!blank(f.vincolo)) {
+          const k1 = blank(f.kw1) ? '' : String(f.kw1).toLowerCase(), k2 = blank(f.kw2) ? '' : String(f.kw2).toLowerCase();
+          const dj = r.J.toLowerCase();
+          if (k1 === '' && k2 === '') vinc = f.vincolo;
+          else if ((k1 !== '' && dj.indexOf(k1) >= 0) || (k2 !== '' && dj.indexOf(k2) >= 0)) vinc = f.vincolo;
+        }
+      }
+      r.BI = vinc; r.BO = vinc !== '' ? 1 : 0;
+      r.BJ = N(toNum(s[C.N]));
+      const ff = fi === null ? null : forn[fi];
+      const hasNum = ff && (toNum(ff.palletCamion) > 0 || toNum(ff.palletAlt) > 0 || toNum(ff.palletMin) > 0 || toNum(ff.multiplo) > 0 || toNum(ff.minColli) > 0 || String(ff.minRef || '').toUpperCase() === 'SI');
+      if (r.AE === null) r.BL = null;
+      else if (r.BO === 1 && hasNum) {                                      // vincolo numerico del fornitore
+        const mul = toNum(ff.multiplo);
+        const a = mul > 0 ? ceilTo(r.AE, mul) : r.AE;
+        const b = (String(ff.minRef || '').toUpperCase() === 'SI' && r.BJ > 0) ? toNum(ff.palletMin) * r.BJ : 0;
+        r.BL = Math.max(a, b, toNum(ff.minColli));
+      } else r.BL = r.BJ > 0 ? Math.max(r.AE, r.BJ) : r.AE;                 // nessun vincolo: almeno 1 pallet per referenza
+      r.BK = (r.BL === null || r.BJ <= 0) ? null : r.BL / r.BJ;
+      out.push(r);
+    }
+
+    // ---- foglio FORNITORI (calcoli per fornitore)
+    const fs = forn.map((f, i) => ({ i, f, O: 0, P: null, Q: null, R: null, S: 0, T: 0, U: null, V: '' }));
+    out.forEach((r) => {
+      if (r.BP === null) return;
+      const x = fs[r.BP]; x.O++;
+      if (r.AZ !== null && r.AZ > 0) x.P = x.P === null ? r.AZ : Math.min(x.P, r.AZ);
+      if (r.BO === 1 && r.AD === 'RIORDINA' && r.BK !== null) x.S += r.BK;
+    });
+    const grp = (f) => (blank(f.gruppo) ? '' : String(f.gruppo).trim());
+    fs.forEach((x) => {
+      const g = grp(x.f);
+      if (g === '') x.Q = x.P;
+      else { const ps = fs.filter((y) => grp(y.f) === g && y.P !== null).map((y) => y.P); x.Q = ps.length ? Math.min.apply(null, ps) : null; }
+      x.R = null;
+      if (x.Q !== null) {
+        const dd = (nm) => { const ix = DAYS.indexOf(String(nm).toUpperCase()); return ix < 0 ? null : Math.floor(x.Q) - (((dow(x.Q) - (ix + 1)) % 7) + 7) % 7; };
+        if (blank(x.f.giorno1)) x.R = x.Q;
+        else { const a = dd(x.f.giorno1); const b = blank(x.f.giorno2) ? 0 : dd(x.f.giorno2); x.R = a === null ? null : Math.max(a, b === null ? 0 : b); }
+      }
+    });
+    fs.forEach((x) => {
+      const g = grp(x.f);
+      x.T = g === '' ? x.S : fs.filter((y) => grp(y.f) === g).reduce((a, y) => a + y.S, 0);
+      const G = N(toNum(x.f.palletCamion)), H = N(toNum(x.f.palletAlt)), I = N(toNum(x.f.palletMin));
+      x.U = G > 0 ? ((H > 0 && x.T > G) ? H : G) : null;
+      const f1 = (v) => v.toFixed(1);
+      if (x.U !== null) x.V = x.T <= 0 ? 'Nessun ordine da fare' : (x.T >= x.U ? 'Camion completo (+' + f1(x.T - x.U) + ' pallet)' : 'Mancano ' + f1(x.U - x.T) + ' pallet al camion da ' + x.U);
+      else if (I > 0) x.V = x.T <= 0 ? 'Nessun ordine da fare' : (x.T >= I ? 'Minimo raggiunto' : 'Sotto il minimo: mancano ' + f1(I - x.T) + ' pallet');
+    });
+    out.forEach((r) => {
+      r.BM = null; r.BN = null;
+      if (r.AZ === null) return;
+      const rr = r.BP === null ? null : fs[r.BP].R;
+      r.BM = rr === null ? r.AZ : rr;
+      r.BN = r.BM - r.AY;
+    });
+
+    // ---- ordinamento "REPORT": prima i fornitori in elenco, A-Z per Descr. Fornitore e prodotto
+    const coll = new Intl.Collator('it', { sensitivity: 'base' });
+    const sorted = out.slice().sort((a, b) => (b.BG - a.BG) || coll.compare(String(a.D || ''), String(b.D || '')) || coll.compare(a.J, b.J) || (a._src - b._src));
+    sorted.forEach((r, i) => { r._pos = i + 2; });
+    // priorita SUMMARY
+    sorted.forEach((r) => {
+      r.AX = r.BG !== 1 ? null : (r.AD === 'DA ANNULLARE' ? r._pos / 1e6 : ((r.AD === 'RIORDINA' || r.AO === 'TREND + ANTICIPA RIORDINO') ? (r.AD === 'RIORDINA' ? r.AF : 1000000 + N(r.AP)) + r._pos / 1e6 : null));
+    });
+    const included = sorted.filter((r) => r.BG === 1);
+    const summary = included.filter((r) => r.AX !== null).sort((a, b) => a.AX - b.AX);
+    const counts = {
+      righe: included.length,
+      riordina: included.filter((r) => r.AD === 'RIORDINA').length,
+      sovrascorta: included.filter((r) => r.AD === 'SOVRASCORTA').length,
+      trendPiu: included.filter((r) => r.AO === 'TREND + ANTICIPA RIORDINO' || r.AO === 'TREND + AUMENTO').length,
+      nessunConsumo: included.filter((r) => r.AD === 'NESSUN CONSUMO').length,
+      nessunConsumoGiac: included.filter((r) => r.AD === 'NESSUN CONSUMO' && r.L > 0).length,
+      nessunConsumoZero: included.filter((r) => r.AD === 'NESSUN CONSUMO' && !(r.L > 0)).length,
+      daAnnullare: included.filter((r) => r.AD === 'DA ANNULLARE').length,
+      aFinire: included.filter((r) => r.AD === 'A FINIRE').length,
+      ok: included.filter((r) => r.AD === 'OK').length,
+      totale: out.length,
+      senzaLT: included.filter((r) => r.O === null).length,
+    };
+    return { all: sorted, included, summary, suppliers: fs, counts, today: V };
+  }
+
+  return { compute, locateTable, todaySerial, serialToDate, toSerial, workday, DAYS, DEFAULT_PARAMS, C, isNum, key };
+});
+
+</script>
+<script>
+/* Lettura del planner fornitori: codici, lead time e vincoli (colonna "Minimo ordine", PLT = pallet) */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.Planner = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  const strip = (s) => String(s === null || s === undefined ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const code = (v) => (v === null || v === undefined || String(v).trim() === '' ? '' : String(v).trim().replace(/\.0+$/, ''));
+  const DAYS = [['LUNEDI', 'LUN'], ['MARTEDI', 'MAR'], ['MERCOLEDI', 'MER'], ['GIOVEDI', 'GIO'], ['GIOV', 'GIO'], ['VENERDI', 'VEN']];
+  const STOP = new Set(['ORDINE', 'ORDINI', 'SEPARATO', 'SEPARATI', 'MISTO', 'MINIMO', 'CONSEGNA', 'REFERENZA', 'MARCHIO', 'CARICO', 'PARTE', 'ANCHE', 'MULTIPLI', 'COLLI', 'STRATI', 'CAMBIO']);
+
+  function display(text) {
+    let t = strip(text).toLowerCase().replace(/\s+/g, ' ').trim();
+    t = t.replace(/(\d)\s*plt/g, '$1 pallet').replace(/\bplt\b/g, 'pallet').replace(/\s*\/\s*/g, ' / ').replace(/\s+-\s*/g, ' - ');
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  }
+
+  // interpreta il testo di un vincolo; descr = descrizioni prodotto del fornitore (facoltativo) per validare le parole chiave
+  function parseVincolo(text, descrs) {
+    const out = { vincolo: null, palletCamion: null, palletAlt: null, palletMin: null, minRef: null, multiplo: null, minColli: null, kw1: null, kw2: null, giorno1: null, giorno2: null, groupPhrase: null, conf: 'vuoto', notes: [], leftover: [] };
+    const raw = text === null || text === undefined ? '' : String(text).trim();
+    if (!raw) { out.notes.push('nessun vincolo: minimo 1 pallet per referenza'); return out; }
+    out.vincolo = display(raw);
+    let T = ' ' + strip(raw).toUpperCase().replace(/\bPALLETS?\b|\bBANCALI\b/g, 'PLT').replace(/(\d)\s*PLT/g, '$1 PLT').replace(/\s+/g, ' ') + ' ';
+    let verifica = false; const take = (re, fn) => { const m = T.match(re); if (m) { fn(m); T = T.replace(re, ' '); return true; } return false; };
+
+    // ordine misto con un altro fornitore (stesso camion)
+    take(/\bORDINE\s+MISTO\s+CON\s+([A-Z.\s']+?)(?=\s*\d|\s*$)/, (m) => { out.groupPhrase = m[1].trim(); });
+    // multipli di colli
+    take(/PLT\s+DA\s+(\d+)\s+MULTIPL\w*/, (m) => { out.multiplo = Number(m[1]); out.notes.push('ordina a multipli di ' + m[1] + ' colli'); verifica = true; });
+    // minimo colli per referenza
+    take(/(\d+)\s*COLLI\s+(?:PER|A)\s+REFERENZA(?:\s+A\s+MARCHIO)?/, (m) => { out.minColli = Number(m[1]); out.notes.push('minimo ' + m[1] + ' colli per referenza'); verifica = true; });
+    // giorni di consegna
+    const days = []; T = T.replace(/\b(LUNEDI|MARTEDI|MERCOLEDI|GIOVEDI|GIOV|VENERDI)\b\.?/g, (m, d) => { const k = DAYS.find((x) => x[0] === d)[1]; if (!days.includes(k)) days.push(k); return ' '; });
+    if (days.length) { out.giorno1 = days[0]; out.giorno2 = days[1] || null; out.notes.push('consegna ' + days.join(' / ')); }
+    // pallet: 33/66 PLT, 40 PLT, 2 PLT a referenza, 5 PLT min
+    const refFlag = /\b(A|PER)\s+REFERENZA\b/.test(T); const minFlag = /\bMIN(IMO)?\b/.test(T);
+    let pos = -1, pm;
+    if ((pm = T.match(/(\d+)\s*\/\s*(\d+)\s*PLT/))) { out.palletCamion = Number(pm[1]); out.palletAlt = Number(pm[2]); out.notes.push('camion da ' + pm[1] + ' o ' + pm[2] + ' pallet'); pos = pm.index; T = T.replace(pm[0], ' ');
+    } else if ((pm = T.match(/(\d+)\s*PLT/))) {
+      const n = Number(pm[1]); pos = pm.index;
+      if (refFlag) { out.palletMin = n; out.minRef = 'SI'; out.notes.push('minimo ' + n + ' pallet per referenza'); }
+      else if (minFlag || n < 16) { out.palletMin = n; out.notes.push('minimo ordine ' + n + ' pallet'); if (!minFlag) { verifica = true; out.notes.push('numero piccolo: controlla se è un minimo per referenza'); } }
+      else { out.palletCamion = n; out.notes.push('camion da ' + n + ' pallet'); }
+      T = T.replace(pm[0], ' ');
+    }
+    // parole chiave accanto al numero di pallet: "7 PLT BRIOCHE", "KETCHUP E BARBECUE 5 PLT"
+    if (pos >= 0 && (out.palletCamion || out.palletMin)) {
+      const before = (' ' + strip(raw).toUpperCase().replace(/\bPALLETS?\b/g, 'PLT').replace(/(\d)\s*PLT/g, '$1 PLT').replace(/\s+/g, ' ')).replace(/\bORDINE\s+MISTO\s+CON\s+[A-Z.\s']+?(?=\s*\d|\s*$)/, ' ');
+      const k = before.match(/(?:^|[\s-])([A-Z]{5,})(?:\s+E\s+([A-Z]{5,}))?\s*[-\s]*\d+\s*(?:\/\s*\d+\s*)?PLT/);
+      const a = before.match(/\d+\s*PLT\s+([A-Z]{5,})/);
+      const kws = []; if (k) { [k[1], k[2]].forEach((w) => { if (w && !STOP.has(w)) kws.push(w); }); } if (!kws.length && a && !STOP.has(a[1])) kws.push(a[1]);
+      const stems = kws.map((w) => w.slice(0, 6));
+      const dd = (descrs || []).map((x) => strip(x).toUpperCase());
+      const found = stems.filter((s) => !dd.length || dd.some((x) => x.indexOf(s) >= 0));
+      if (stems.length && dd.length && !found.length) { out.notes.push('parola chiave ' + kws.join('/') + ' non trovata nei prodotti: vincolo valido per tutto il fornitore'); verifica = true; }
+      if (found.length) { out.kw1 = found[0]; out.kw2 = found[1] || null; out.notes.push('solo prodotti con «' + found.join('» o «') + '»'); verifica = true; T = T.replace(new RegExp('\\b(' + kws.join('|') + ')\\b', 'g'), ' '); }
+    }
+    // cio' che resta: note libere
+    const left = T.replace(/\b(CONSEGNA|MIN|MINIMO|ORDINE|ORDINI|SEPARATO|SEPARATI|CARICO|PLT|A|PER|REFERENZA|DA|CON|E)\b/g, ' ').replace(/[^A-Z0-9.\s]/g, ' ').split(/\s+/).filter((w) => w.replace(/[^A-Z]/g, '').length >= 4);
+    out.leftover = left;
+    if (left.length) { verifica = true; out.notes.push('nota libera: ' + left.join(' ').toLowerCase()); }
+    if (!out.palletCamion && !out.palletMin && !out.multiplo && !out.minColli) { out.notes.push('nessun vincolo numerico: minimo 1 pallet per referenza'); verifica = verifica || false; }
+    out.conf = verifica || out.groupPhrase ? 'verifica' : 'ok';
+    return out;
+  }
+
+  // legge le righe del planner (aoa) con la mappa colonne {forn, forn2, desc, vinc, lt}
+  function readRows(aoa, h, map) {
+    const rows = [];
+    for (let i = h + 1; i < aoa.length; i++) {
+      const r = aoa[i] || []; const c1 = code(r[map.forn]); const c2 = map.forn2 >= 0 ? code(r[map.forn2]) : '';
+      if (!c1 && !c2) continue;
+      const ltv = map.lt >= 0 ? r[map.lt] : null; let lt = null;
+      if (typeof ltv === 'number') lt = ltv > 0 && ltv <= 365 ? Math.round(ltv) : null; else if (ltv !== null && ltv !== undefined) { const m = String(ltv).replace(',', '.').match(/\d+/); if (m) { const n = Number(m[0]); lt = n > 0 && n <= 365 ? n : null; } }
+      rows.push({ line: i + 1, codes: [c1, c2].filter(Boolean), desc: map.desc >= 0 && r[map.desc] != null ? String(r[map.desc]).trim() : '', text: map.vinc >= 0 && r[map.vinc] != null ? String(r[map.vinc]).trim() : '', lt, ltRaw: ltv });
+    }
+    return rows;
+  }
+  // collega gli "ordine misto con ..." al fornitore corrispondente e assegna un gruppo pallet comune
+  function linkGroups(rows) {
+    rows.forEach((r) => { r.group = null; });
+    rows.forEach((r) => {
+      if (!r.parsed || !r.parsed.groupPhrase) return;
+      const toks = r.parsed.groupPhrase.split(/[^A-Z]+/).filter((w) => w.length >= 5);
+      const other = rows.find((o) => o !== r && toks.some((t) => strip(o.desc).toUpperCase().indexOf(t) >= 0));
+      if (other) { const g = [r.codes[0], other.codes[0]].sort().join('+'); r.group = g; other.group = g; r.parsed.notes.push('ordine misto con ' + other.codes[0] + ' (stesso camion)'); }
+      else { r.parsed.notes.push('non trovo il fornitore dell’ordine misto (' + r.parsed.groupPhrase.toLowerCase() + ')'); }
+    });
+  }
+  return { parseVincolo, readRows, linkGroups, display, code };
+});
+
+</script>
+<script>
+/* Esportazione Excel: stesso impianto dei fogli RIORDINO / SUMMARY del modello (titolo, riga contatori, intestazioni blu, colori alert) */
+const EPOCH = Date.UTC(1899, 11, 30);
+const NAVY = 'FF1F3864';
+const ALERT_COLORS = {
+  'RIORDINA': ['FFF8CBAD', 'FF9C0006'], 'OK': ['FFC6EFCE', 'FF006100'], 'NESSUN CONSUMO': ['FFE7E6E6', 'FF595959'], 'SOVRASCORTA': ['FFD9C3F0', 'FF3F1F6B'],
+  'TREND + ANTICIPA RIORDINO': ['FFFFC000', 'FF7F3F00'], 'TREND + AUMENTO': ['FFFFF2CC', 'FF7F6000'], 'TREND - CALO': ['FFDDEBF7', 'FF1F4E78'], 'TREND +': ['FFFFC000', 'FF7F3F00']
+};
+const alertColor = (v) => {
+  if (ALERT_COLORS[v]) return ALERT_COLORS[v];
+  const s = String(v);
+  if (s === 'DA ANNULLARE') return ['FFC00000', 'FFFFFFFF'];
+  if (s === 'A FINIRE') return ['FFDDEBF7', 'FF1F4E78'];
+  if (s.indexOf('NESSUN CONSUMO') === 0) return /GIACENZA 0$/.test(s) ? ['FFE7E6E6', 'FF595959'] : ['FFFFE699', 'FF7F6000'];
+  return null;
+};
+const toDate = (s) => new Date(EPOCH + Math.round(s * 864e5));
+
+async function buildXlsx(spec) {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'Alert Riordino'; wb.created = new Date();
+  for (const sh of spec.sheets) {
+    const ws = wb.addWorksheet(sh.name, {
+      views: [{ state: 'frozen', xSplit: sh.freezeCols || 0, ySplit: 4, showGridLines: true }],
+      pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
+    });
+    const a1 = ws.getCell('A1'); a1.value = sh.title; a1.font = { name: 'Cambria', size: 14, bold: true }; ws.getRow(1).height = 18;
+    const fmtD = (v) => { const d = toDate(v); return String(d.getUTCDate()).padStart(2, '0') + '/' + String(d.getUTCMonth() + 1).padStart(2, '0') + '/' + d.getUTCFullYear(); };
+    const a2 = ws.getCell('A2');
+    a2.value = sh.counters.map(([label, val, kind]) => label + ' ' + (kind === 'd' ? fmtD(val) : val)).join('     |     ');
+    a2.font = { name: 'Cambria', size: 11, bold: true };
+    const nc = sh.columns.length;
+    sh.columns.forEach((col, i) => {
+      ws.getColumn(i + 1).width = col.w;
+      const h = ws.getCell(4, i + 1); h.value = col.h;
+      h.font = { name: 'Cambria', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+      h.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: NAVY } };
+      h.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+    });
+    ws.getRow(4).height = sh.headerHeight || 57.75;
+    sh.rows.forEach((row, ri) => {
+      const r = ws.getRow(5 + ri);
+      row.forEach((v, ci) => {
+        const col = sh.columns[ci]; const cell = r.getCell(ci + 1);
+        if (v === null || v === undefined || v === '') { cell.font = { name: 'Calibri', size: 11 }; return; }
+        cell.value = col.k === 'd' ? toDate(v) : v;
+        cell.font = { name: 'Calibri', size: 11 };
+        if (col.f) cell.numFmt = col.f;
+        const ac = col.al ? alertColor(v) : null;
+        if (ac) {
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: ac[0] } };
+          cell.font = { name: 'Calibri', size: 11, color: { argb: ac[1] } };
+        }
+      });
+    });
+    ws.autoFilter = { from: { row: 4, column: 1 }, to: { row: 4 + Math.max(sh.rows.length, 1), column: nc } };
+  }
+  return wb.xlsx.writeBuffer();
+}
+window.buildXlsx = buildXlsx;
+
+</script>
+<script>
+/* Archivio per la versione web: impostazioni condivise (db), dati e preferenze nel browser, download tramite la pagina */
+(function () {
+  'use strict';
+  const LS = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } },
+    del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  };
+  const withTimeout = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
+  let sync = { mode: 'local', detail: '' };           // local | shared | readonly
+  const setSync = (mode, detail) => { sync = { mode, detail: detail || '' }; window.dispatchEvent(new Event('ar-sync')); };
+  const ns = (name) => { try { return window.claude && window.claude.use ? window.claude.use(name) : Promise.resolve(null); } catch (e) { return Promise.resolve(null); } };
+  let dbRef = null, localAt = Number(LS.get('ar_settings_at') || 0);
+
+  const split = (s) => { const c = JSON.parse(JSON.stringify(s)); const ui = c.ui; delete c.ui; return { shared: c, ui }; };
+
+  window.api = {
+    platform: 'web',
+    onTestFile() {},
+    reveal: async () => true,
+    syncInfo: () => (sync.mode === 'shared' ? 'Impostazioni condivise: uguali su tutti i dispositivi' : (sync.mode === 'readonly' ? 'Impostazioni condivise in sola lettura (serve accesso in modifica per salvarle)' : 'Impostazioni salvate solo su questo browser')),
+
+    async loadSettings() {
+      let s = null; try { s = JSON.parse(LS.get('ar_settings') || 'null'); } catch (e) {}
+      let ui = null; try { ui = JSON.parse(LS.get('ar_ui') || 'null'); } catch (e) {}
+      if (s) s.ui = Object.assign({ theme: 'sistema' }, ui || {});
+      else if (ui) window.__arUi = ui;
+      return s;
+    },
+    async saveSettings(settings) {
+      const { shared, ui } = split(settings);
+      LS.set('ar_ui', JSON.stringify(ui || {}));
+      localAt = Date.now(); LS.set('ar_settings', JSON.stringify(shared)); LS.set('ar_settings_at', String(localAt));
+      if (!dbRef) return true;
+      try { await dbRef.set({ at: localAt, json: JSON.stringify(shared) }); if (sync.mode !== 'shared') setSync('shared'); }
+      catch (e) { setSync('readonly'); }
+      return true;
+    },
+    // collega le impostazioni condivise: adotta quelle piu' recenti (anche da un altro dispositivo)
+    async syncSettings(current, adopt) {
+      const db = await withTimeout(ns('db'), 20000);
+      if (!db) { setSync('local'); return; }
+      dbRef = db.doc('config/alert-riordino');
+      setSync('shared');
+      let first = true;
+      dbRef.onSnapshot((snap) => {
+        if (snap.metadata && snap.metadata.hasPendingWrites) return;
+        if (snap.exists) {
+          const d = snap.data() || {};
+          if (Number(d.at) > localAt && typeof d.json === 'string') {
+            try { const remote = JSON.parse(d.json); localAt = Number(d.at); LS.set('ar_settings', d.json); LS.set('ar_settings_at', String(localAt)); adopt(remote); } catch (e) {}
+          } else if (first && Number(d.at) < localAt) { dbRef.set({ at: localAt, json: LS.get('ar_settings') }).catch(() => setSync('readonly')); }
+        } else if (first && !snap.metadata.fromCache && localAt > 0) {
+          dbRef.set({ at: localAt, json: LS.get('ar_settings') }).catch(() => setSync('readonly'));
+        }
+        if (!snap.metadata.fromCache) first = false;
+      }, () => setSync('local'));
+    },
+
+    async loadLast() { try { return JSON.parse(LS.get('ar_last') || 'null'); } catch (e) { return null; } },
+    async saveLast(d) { if (!LS.set('ar_last', JSON.stringify(d))) LS.del('ar_last'); return true; },
+    async clearLast() { LS.del('ar_last'); return true; },
+
+    async saveFile(name, bytes) {
+      if (!window.claude) {                                   // pagina ospitata altrove: download normale del browser
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes])); a.download = name; document.body.appendChild(a); a.click();
+        setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); return name;
+      }
+      const dl = await ns('downloads');
+      if (!dl) { window.dispatchEvent(new CustomEvent('ar-toast', { detail: { msg: 'Il download dei file non è disponibile in questa vista.', kind: 'err' } })); return null; }
+      try { await dl.save({ filename: name, data: bytes }); return name; }
+      catch (e) { if (!e || e.code !== 'declined') window.dispatchEvent(new CustomEvent('ar-toast', { detail: { msg: 'Salvataggio non riuscito' + (e && e.message ? ': ' + e.message : ''), kind: 'err' } })); return null; }
+    },
+    async exportXlsx(spec, name) {
+      const buf = await window.buildXlsx(spec);
+      return this.saveFile(name, new Uint8Array(buf));
+    }
+  };
+  window.addEventListener('ar-toast', (e) => { if (window.App && window.App.toast) window.App.toast(e.detail.msg, e.detail.kind); });
+})();
+
+</script>
+<script>
+/* Alert Riordino - interfaccia */
+const App = (() => {
+  'use strict';
+  const E = window.Engine;
+  const $ = (s, el) => (el || document).querySelector(s);
+  const esc = (x) => String(x === null || x === undefined ? '' : x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const isNum = E.isNum;
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  // ---- archivio (Electron o browser)
+  const store = window.api || {
+    platform: 'web',
+    loadSettings: async () => JSON.parse(localStorage.getItem('ar_settings') || 'null'),
+    saveSettings: async (s) => { localStorage.setItem('ar_settings', JSON.stringify(s)); },
+    loadLast: async () => null, saveLast: async () => {}, clearLast: async () => {}, exportXlsx: async () => null,
+    saveFile: async (name, bytes) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes])); a.download = name; a.click(); return name; },
+    reveal: async () => {}, onTestFile: () => {}
+  };
+
+  const state = { settings: null, data: null, res: null, view: 'sintesi', q: '', alertF: 'all', forn: '', sort: {}, limit: 400, ltOnlyEmpty: false, ltForn: '', pl: null };
+
+  // ---- formattazioni
+  const fDate = (s) => { if (!isNum(s)) return ''; const d = E.serialToDate(s); return String(d.getUTCDate()).padStart(2, '0') + '/' + String(d.getUTCMonth() + 1).padStart(2, '0') + '/' + String(d.getUTCFullYear()).slice(2); };
+  const fNum = (x, d = 0) => (isNum(x) ? x.toLocaleString('it-IT', { minimumFractionDigits: d, maximumFractionDigits: d }) : '');
+  const fPct = (x) => (isNum(x) ? (x > 0 ? '+' : '') + Math.round(x * 100) + '%' : '');
+  const fMargin = (x) => (isNum(x) ? '<span class="' + (x < 7 ? 'neg' : (x > state.settings.params.sovrascorta ? '' : 'pos')) + '">' + fNum(x, 1) + '</span>' : '');
+  const chipAlert = (a, label) => {
+    if (!a) return '';
+    const cls = { 'NESSUN CONSUMO': 'NESSUN', 'A FINIRE': 'FINIRE', 'DA ANNULLARE': 'ANNULLA' }[a] || a;
+    return '<span class="chip ' + cls + '">' + esc(label || a) + '</span>';
+  };
+  const chipRow = (r) => {
+    if (r.AD === 'NESSUN CONSUMO') return '<span class="chip ' + (r.L > 0 ? 'NCG' : 'NESSUN') + '">' + (r.L > 0 ? 'SENZA CONSUMO · GIAC. ' + fNum(r.L) : 'SENZA CONSUMO · GIAC. 0') + '</span>';
+    return chipAlert(r.AD);
+  };
+  const chipTrend = (t) => { if (!t) return ''; const cls = t.indexOf('TREND +') === 0 || t === 'CONSUMO NUOVO' ? 'TREND' : (t === 'TREND - CALO' ? 'CALO' : 'STAB'); return '<span class="chip ' + cls + '">' + esc(t.replace('TREND + ', '+ ').replace('TREND - ', '- ')) + '</span>'; };
+  const ALERT_RANK = { 'DA ANNULLARE': 0, 'RIORDINA': 1, 'SOVRASCORTA': 2, 'A FINIRE': 3, 'OK': 4, 'NESSUN CONSUMO': 5 };
+  const N0 = (x) => (isNum(x) ? x : (x !== null && x !== undefined && x !== '' && isFinite(Number(x)) ? Number(x) : 0));
+
+  // ---- tema e densità
+  function applyTheme() {
+    const ui = state.settings.ui || {}; const t = ui.theme || 'chiaro';
+    const dark = t === 'scuro' || (t === 'sistema' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    document.documentElement.setAttribute('data-density', ui.density || 'comodo');
+  }
+  if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => applyTheme());
+
+  // ---- navigazione
+  const ICONS = {
+    sintesi: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>',
+    riordino: '<svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>',
+    fornitori: '<svg viewBox="0 0 24 24"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>',
+    leadtime: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+    impostazioni: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>'
+  };
+  const VIEWS = [
+    { id: 'sintesi', label: 'Sintesi', title: 'Sintesi di oggi', sub: 'Quello che richiede un’azione' },
+    { id: 'riordino', label: 'Riordino', title: 'Riordino', sub: 'Tutte le referenze dei fornitori seguiti, raggruppate per fornitore' },
+    { id: 'fornitori', label: 'Fornitori', title: 'Fornitori e vincoli d’ordine', sub: 'Camion, pallet minimi, giorni di consegna' },
+    { id: 'leadtime', label: 'Lead time', title: 'Lead time per referenza', sub: 'Valori fissi: restano uguali a ogni caricamento' },
+    { id: 'impostazioni', label: 'Impostazioni', title: 'Impostazioni', sub: 'Aspetto, parametri degli alert e categorie incluse' }
+  ];
+  function renderNav() {
+    const c = state.res ? state.res.counts : null;
+    $('#nav').innerHTML = VIEWS.map((v) => {
+      let badge = '';
+      if (c && v.id === 'sintesi' && (c.riordina + c.daAnnullare) > 0) badge = '<span class="badge">' + (c.riordina + c.daAnnullare) + '</span>';
+      if (c && v.id === 'leadtime' && c.senzaLT > 0) badge = '<span class="badge amber">' + c.senzaLT + '</span>';
+      return '<button class="nav-item' + (state.view === v.id ? ' active' : '') + '" data-go="' + v.id + '">' + ICONS[v.id] + '<span class="lbl">' + v.label + '</span>' + badge + '</button>';
+    }).join('');
+    const ds = $('#dataStatus');
+    if (state.data) {
+      const d = new Date(state.data.loadedAt);
+      ds.innerHTML = '<div class="ds-h">Dati caricati</div><b title="' + esc(state.data.name) + '">' + esc(state.data.name) + '</b><div class="ds-s">' + d.toLocaleDateString('it-IT') + ' · ' + d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) + '<br>Matrice da A' + (state.data.headerRow || 6) + ' · ' + fNum(state.data.rows.length) + ' righe<br>Calcolo al ' + fDate(E.todaySerial()) + '</div><a href="#" id="resetDataLink">Elimina questi dati</a>';
+    } else ds.innerHTML = '<div class="ds-h">Nessun dato caricato</div><div class="ds-s">Trascina qui il file del gestionale.</div>';
+    if (store.syncInfo) ds.innerHTML += '<div class="ds-sync">' + esc(store.syncInfo()) + '</div>';
+  }
+  function go(v) { state.view = v; state.limit = 400; closeDrawer(); closeModal(); render(); }
+
+  // ---- calcolo
+  function recompute() { if (!state.data) { state.res = null; return; } state.res = E.compute(state.data.rows, state.settings, E.todaySerial()); }
+  let saveT;
+  function persistSettings() { clearTimeout(saveT); saveT = setTimeout(() => store.saveSettings(state.settings), 250); }
+
+  // ---- caricamento file: la matrice deve partire da A6 (intestazioni in riga 6, dati dalla 7)
+  const HEADER_ROW = 6;
+  const HEADER_CHECK = [[0, 'buyer'], [1, 'riordinatore'], [2, 'fornitore'], [3, 'descr.fornitore'], [4, 'dep'], [7, 'cat.sta'], [8, 'riforn'], [9, 'status'], [10, 'prodotto'], [11, 'descrizioneprodotto'], [13, 'collixpall'], [14, 'esistenza'], [15, 'ordinatoincolli'], [23, 'colliord.1'], [24, 'datapc1'], [27, 'colliord.2'], [28, 'datapc2'], [30, 'consumomedio'], [31, 'c-6'], [32, 'c-5'], [33, 'c-4'], [34, 'c-3'], [35, 'c-2'], [36, 'c-1'], [59, 'cardcodiceatp']];
+  const colName = (i) => XLSX.utils.encode_col(i);
+  const normH = (x) => String(x === null || x === undefined ? '' : x).toLowerCase().replace(/\s+/g, '');
+  function readSheet(ws) {
+    if (!ws || !ws['!ref']) return [];
+    const rg = XLSX.utils.decode_range(ws['!ref']); const maxC = Math.min(rg.e.c, 68); const rows = new Array(rg.e.r + 1);
+    for (let r = 0; r <= rg.e.r; r++) { const row = new Array(69).fill(null); for (let c = 0; c <= maxC; c++) { const cell = ws[XLSX.utils.encode_cell({ r, c })]; if (cell && cell.v !== undefined && cell.v !== '') row[c] = cell.v; } rows[r] = row; }
+    return rows;
+  }
+  function headerProblems(rows, h) {
+    const row = rows[h] || []; const bad = [];
+    HEADER_CHECK.forEach(([c, tok]) => { if (normH(row[c]).indexOf(tok) < 0) bad.push(colName(c) + ': atteso “' + tok + '”, trovato “' + (row[c] === null || row[c] === undefined ? 'vuoto' : String(row[c]).replace(/\s+/g, ' ').trim()) + '”'); });
+    return bad;
+  }
+  const USED = [0, 1, 2, 3, 4, 7, 8, 9, 10, 11, 13, 14, 15, 23, 24, 27, 28, 30, 31, 32, 33, 34, 35, 36, 59];
+  const packRows = (rows) => rows.map((r) => USED.map((i) => r[i]));
+  const unpackRows = (packed) => packed.map((p) => { const r = new Array(69).fill(null); USED.forEach((i, k) => { r[i] = p[k]; }); return r; });
+  const saveLast = () => store.saveLast({ v: 2, name: state.data.name, loadedAt: state.data.loadedAt, headerRow: state.data.headerRow, rows: packRows(state.data.rows) });
+  function busy(msg) { const b = $('#busy'); if (msg) { $('#busyMsg').textContent = msg; b.classList.add('show'); } else b.classList.remove('show'); }
+
+  async function loadBuffer(buf, name) {
+    busy('Sto leggendo il file...'); await wait(40);
+    try {
+      const wb = XLSX.read(buf, { type: 'array', cellDates: false });
+      const order = wb.SheetNames.slice().sort((a, b) => (a === 'Sheet0' ? -1 : b === 'Sheet0' ? 1 : a === 'DATI_ORIGINE' ? -1 : 0));
+      let found = null, firstErr = null;
+      for (const sn of order) {
+        const rows = readSheet(wb.Sheets[sn]);
+        if (!rows.length) continue;
+        if (headerProblems(rows, HEADER_ROW - 1).length === 0) { found = { rows, h: HEADER_ROW - 1, sn }; break; }
+        const alt = E.locateTable(rows);
+        if (alt >= 0) { const bad = headerProblems(rows, alt); if (!bad.length) { found = { rows, h: alt, sn }; break; } firstErr = firstErr || { sn, bad, row: alt + 1 }; }
+      }
+      if (!found) {
+        toast(firstErr ? 'Le colonne del file non corrispondono al report atteso (foglio ' + firstErr.sn + ', intestazioni in riga ' + firstErr.row + '). ' + firstErr.bad.slice(0, 3).join('; ') + (firstErr.bad.length > 3 ? '...' : '') + '. Non carico nulla per non sfalsare i dati.' : 'Non trovo la matrice del report: deve iniziare da A6, con le intestazioni (Fornitore, Prodotto...) in riga 6.', 'err');
+        return;
+      }
+      const data = found.rows.slice(found.h + 1);
+      while (data.length && data[data.length - 1].every((v) => v === null)) data.pop();
+      state.data = { rows: data, name: name || 'file', loadedAt: Date.now(), headerRow: found.h + 1 };
+      recompute(); saveLast(); renderNav(); render();
+      const c = state.res.counts;
+      toast('Dati caricati (matrice da A' + state.data.headerRow + '): ' + c.totale + ' referenze, ' + c.righe + ' in elenco, ' + c.riordina + ' da riordinare. I dati precedenti sono stati sostituiti.', 'ok');
+      if (found.h + 1 !== HEADER_ROW) toast('Attenzione: le intestazioni erano in riga ' + (found.h + 1) + ' invece che in riga 6. Le ho trovate lo stesso, ma controlla il file.', 'err');
+    } catch (e) { console.error(e); toast('Impossibile leggere il file: ' + e.message, 'err'); }
+    finally { busy(false); }
+  }
+  function pickFile(f) { if (!f) return; const rd = new FileReader(); rd.onload = () => loadBuffer(new Uint8Array(rd.result), f.name); rd.readAsArrayBuffer(f); }
+
+  // ---- utilità UI
+  function toast(msg, kind) { const t = document.createElement('div'); t.className = 'toast ' + (kind || ''); t.textContent = msg; $('#toasts').appendChild(t); setTimeout(() => t.remove(), 7000); }
+  function matchQ(r) { const q = state.q.trim().toLowerCase(); if (!q) return true; return (String(r.C) + ' ' + (r.D || '') + ' ' + r.I + ' ' + r.J).toLowerCase().indexOf(q) >= 0; }
+  function sortRows(rows, id, cols) {
+    const s = state.sort[id]; if (!s) return rows;
+    const col = cols.find((c) => c.k === s.k); if (!col) return rows;
+    const val = (r) => { const v = col.sv ? col.sv(r) : col.get(r); return v === null || v === undefined || v === '' ? null : v; };
+    return rows.slice().sort((a, b) => { const x = val(a), y = val(b); if (x === null && y === null) return 0; if (x === null) return 1; if (y === null) return -1; const c = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'it', { numeric: true }); return s.dir * c; });
+  }
+  function tableHtml(id, cols, rows, rowAttr, group) {
+    const s = state.sort[id] || {};
+    const head = cols.map((c) => '<th class="' + (c.num ? 'num' : '') + '" data-sort="' + id + '|' + c.k + '">' + esc(c.label) + (s.k === c.k ? '<span class="ar">' + (s.dir > 0 ? '▲' : '▼') + '</span>' : '') + '</th>').join('');
+    let body = '', prev = null;
+    rows.forEach((r, i) => {
+      if (group) { const g = group.key(r); if (g !== prev) { prev = g; const inG = rows.filter((x) => group.key(x) === g); body += '<tr class="band"><td colspan="' + cols.length + '">' + group.label(r, inG) + '</td></tr>'; } }
+      body += '<tr ' + rowAttr(r, i) + '>' + cols.map((c) => '<td class="' + (c.num ? 'num ' : '') + (c.cls || '') + '">' + c.fmt(r) + '</td>').join('') + '</tr>';
+    });
+    return '<div class="tbl-wrap"><table class="t"><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>';
+  }
+  function supplierName(s) { const r = state.res.all.find((x) => E.key(x.C) === E.key(s.f.code)); return s.f.code + ' · ' + ((r && r.D) || s.f.descr || ''); }
+  const artCell = (r) => '<div class="art" title="' + esc(r.J + ' — ' + r.I + ' — ' + r.C + ' ' + (r.D || '')) + '"><b>' + esc(r.J) + '</b><span>' + esc(r.I) + (state.view === 'riordino' && !state.sort.rio ? (r.stato !== '0' ? ' · status ' + r.stato : '') : ' · ' + esc(r.C) + ' ' + esc(r.D || '')) + '</span></div>';
+  const art = { k: 'art', label: 'Articolo', get: (r) => r.J, fmt: artCell, cls: 'artc' };
+  const arrivo = (r) => N0(r.P) + N0(r.R) + N0(r.T);
+
+  // ---- colonne tabelle
+  const colsSummary = [
+    art,
+    { k: 'seg', label: 'Segnalazione', get: (r) => ALERT_RANK[r.AD], fmt: (r) => (r.AD === 'RIORDINA' ? '<span class="chip RIORDINA">RIORDINA</span>' : (r.AD === 'DA ANNULLARE' ? '<span class="chip ANNULLA">DA ANNULLARE</span>' : '<span class="chip TREND">TREND +</span>')) },
+    { k: 'giac', label: 'Giacenza oggi', num: 1, get: (r) => r.L, fmt: (r) => fNum(r.L) },
+    { k: 'disp', label: 'Disponibile', num: 1, get: (r) => r.U, fmt: (r) => fNum(r.U) },
+    { k: 'rit', label: 'Ritmo recente', num: 1, get: (r) => r.AM, fmt: (r) => fNum(r.AM, 1) },
+    { k: 'sco', label: 'Scost.', num: 1, get: (r) => r.AN, fmt: (r) => fPct(r.AN) },
+    { k: 'lt', label: 'LT', num: 1, get: (r) => r.O, fmt: (r) => fNum(r.O) },
+    { k: 'vita', label: 'Giorni vita', num: 1, get: (r) => r.Y, fmt: (r) => fNum(r.Y, 1) },
+    { k: 'mar', label: 'Margine', num: 1, get: (r) => r.AC, fmt: (r) => fMargin(r.AC) },
+    { k: 'ord', label: 'Colli da ordinare', num: 1, cls: 'strong', get: (r) => (r.AD === 'RIORDINA' ? r.AE : r.AQ), fmt: (r) => fNum(r.AD === 'RIORDINA' ? r.AE : r.AQ) },
+    { k: 'entro', label: 'Ordina entro', get: (r) => r.AF, fmt: (r) => fDate(r.AF) },
+    { k: 'cons2', label: 'Consegna prevista', get: (r) => r.AG, fmt: (r) => fDate(r.AG) }
+  ];
+  const colsRiordino = [
+    art,
+    { k: 'alert', label: 'Alert', get: (r) => ALERT_RANK[r.AD], fmt: chipRow },
+    { k: 'giac', label: 'Giacenza oggi', num: 1, get: (r) => r.L, fmt: (r) => fNum(r.L) },
+    { k: 'disp', label: 'Disponibile', num: 1, get: (r) => r.U, fmt: (r) => fNum(r.U) },
+    { k: 'm0', label: 'Margine solo esistenza', num: 1, get: (r) => r.AA, fmt: (r) => fMargin(r.AA) },
+    { k: 'm1', label: 'Margine + PC1', num: 1, get: (r) => r.AB, fmt: (r) => fMargin(r.AB) },
+    { k: 'm2', label: 'Margine + PC1 + PC2', num: 1, get: (r) => r.AC, fmt: (r) => fMargin(r.AC) },
+    { k: 'lt', label: 'LT', num: 1, get: (r) => r.O, fmt: (r) => (r.O === null ? '<span class="chip warn">manca</span>' : fNum(r.O)) },
+    { k: 'ord', label: 'Colli da ordinare', num: 1, cls: 'strong', get: (r) => r.AE, fmt: (r) => fNum(r.AE) },
+    { k: 'entro', label: 'Ordina entro', get: (r) => r.AF, fmt: (r) => fDate(r.AF) },
+    { k: 'cons', label: 'Consegna', get: (r) => r.AG, fmt: (r) => fDate(r.AG) },
+    { k: 'trend', label: 'Trend', get: (r) => r.AO, fmt: (r) => chipTrend(r.AO) },
+    { k: 'pc1', label: 'Data PC1', full: 1, get: (r) => r.Q, fmt: (r) => fDate(r.Q) },
+    { k: 'pc2', label: 'Data PC2', full: 1, get: (r) => r.S, fmt: (r) => fDate(r.S) },
+    { k: 'nd', label: 'Sovrascorta: nuova data', full: 1, get: (r) => r.BM, fmt: (r) => fDate(r.BM) },
+    { k: 'nc', label: 'Colli consegna', num: 1, full: 1, get: (r) => r.BB, fmt: (r) => fNum(r.BB) },
+    { k: 'pu', label: 'Consegna utile (senza ordini)', full: 1, get: (r) => r.BC, fmt: (r) => fDate(r.BC) },
+    { k: 'oe', label: 'Ordina entro', full: 1, get: (r) => r.BD, fmt: (r) => fDate(r.BD) },
+    { k: 'vin', label: 'Vincoli', full: 1, get: (r) => r.BI, fmt: (r) => esc(r.BI), cls: 'dim' },
+    { k: 'pal', label: 'Pallet', num: 1, full: 1, get: (r) => r.BK, fmt: (r) => fNum(r.BK, 1) },
+    { k: 'cv', label: 'Colli con vincoli', num: 1, full: 1, get: (r) => r.BL, fmt: (r) => fNum(r.BL) },
+    { k: 'cat', label: 'Cat.', full: 1, get: (r) => r.K, fmt: (r) => esc(r.K), cls: 'dim' },
+    { k: 'stato', label: 'Status', full: 1, get: (r) => r.stato, fmt: (r) => (r.stato === '0' ? '' : esc(r.stato)), cls: 'dim' }
+  ];
+  const colsAttenzione = [
+    art,
+    { k: 'st', label: 'Stato', get: (r) => ALERT_RANK[r.AD], fmt: chipRow },
+    { k: 'giac', label: 'Giacenza di oggi', num: 1, cls: 'strong', get: (r) => r.L, fmt: (r) => (r.L > 0 ? fNum(r.L) : '<span class="chip NESSUN">0</span>') },
+    { k: 'arr', label: 'Colli in arrivo', num: 1, get: (r) => arrivo(r), fmt: (r) => (arrivo(r) > 0 ? fNum(arrivo(r)) : '') },
+    { k: 'pc1', label: 'Prima consegna', get: (r) => r.Q, fmt: (r) => fDate(r.Q) },
+    { k: 'nota', label: 'Cosa fare', get: (r) => r.AD, fmt: (r) => (r.AD === 'DA ANNULLARE' ? 'Porta il prodotto a stato A' + (arrivo(r) > 0 ? ' (verifica gli ordini in arrivo)' : '') : (r.AD === 'A FINIRE' ? 'Non riordinare: a giacenza 0 diventa A' : (r.L > 0 ? 'Giacenza presente: verifica se va assegnato' : 'Giacenza a 0: assegna quando arriva merce'))), cls: 'dim free' }
+  ];
+
+  // ---- viste
+  function emptyView() {
+    return '<div class="empty"><div class="drop" id="dropzone"><div class="drop-ico"><svg viewBox="0 0 24 24"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></div><h2>Trascina qui il file del gestionale</h2><p>oppure clicca per sceglierlo</p><ol class="steps"><li>Esporta il report Overstock dal gestionale</li><li>Trascinalo qui (la matrice parte da A6)</li><li>Gli alert sono pronti in un attimo</li></ol></div><p class="empty-planner">Prima volta? <a href="#" id="plImport">Importa il planner fornitori</a> (fornitori, lead time e vincoli).</p></div>';
+  }
+  function warnBoxes() {
+    const r = state.res; let h = '';
+    if (!state.settings.fornitori.length) h += '<div class="alert-box"><b>Non c’è ancora nessun fornitore da seguire.</b> Importa il planner con fornitori, lead time e vincoli. <a href="#" id="plImport">Importa planner</a></div>';
+    const missing = r.suppliers.filter((s) => s.O === 0);
+    if (missing.length) h += '<div class="alert-box bad"><b>Fornitori senza referenze nel file di oggi:</b> ' + missing.map((s) => esc(s.f.code)).join(', ') + '. Controlla di aver esportato tutti i fornitori dal gestionale.</div>';
+    if (r.counts.senzaLT) h += '<div class="alert-box"><b>' + r.counts.senzaLT + ' referenze in elenco senza lead time</b>: per queste non scatta nessun alert. <a href="#" data-go="leadtime">Completa i lead time</a></div>';
+    return h;
+  }
+  function kpi(cls, n, l, f, sub) { return '<div class="card kpi ' + cls + '" data-filter="' + f + '"><div class="n">' + n + '</div><div class="l">' + l + '</div>' + (sub ? '<div class="s">' + sub + '</div>' : '') + '</div>'; }
+  function viewSintesi() {
+    const r = state.res, c = r.counts;
+    let h = warnBoxes();
+    h += '<div class="cards">' + kpi('', c.righe, 'Referenze in elenco', 'all') + kpi('red', c.riordina, 'Da riordinare', 'RIORDINA') + kpi('dark', c.daAnnullare, 'Da annullare (F a 0)', 'DA ANNULLARE') + kpi('violet', c.sovrascorta, 'In sovrascorta', 'SOVRASCORTA') + kpi('amber', c.trendPiu, 'Consumo in aumento', 'TREND') + kpi('blue', c.aFinire, 'A finire (F)', 'A FINIRE') + kpi('green', c.ok, 'Scorta OK', 'OK') + kpi('gray', c.nessunConsumo, 'Senza consumo', 'NESSUN CONSUMO', c.nessunConsumoGiac + ' con giacenza · ' + c.nessunConsumoZero + ' a zero') + '</div>';
+    const rows = sortRows(r.summary.filter(matchQ), 'sum', colsSummary);
+    h += '<div class="panel fit"><div class="panel-h"><h3>Articoli da gestire</h3><small>' + rows.length + ' articoli · prima i più urgenti</small></div>' + (rows.length ? tableHtml('sum', colsSummary, rows, (x) => 'data-row="' + x._src + '"') : '<div class="note">Nessun articolo da gestire. Tutto sotto controllo.</div>') + '</div>';
+    const att = r.included.filter((x) => (x.AD === 'NESSUN CONSUMO' || x.AD === 'A FINIRE' || x.AD === 'DA ANNULLARE') && matchQ(x)).sort((a, b) => ALERT_RANK[a.AD] - ALERT_RANK[b.AD] || (b.L > 0) - (a.L > 0));
+    if (att.length) h += '<div class="panel fit"><div class="panel-h"><h3>Prodotti a finire e senza consumo: giacenza di oggi</h3><small>' + att.length + ' prodotti</small></div>' + tableHtml('att', colsAttenzione, sortRows(att, 'att', colsAttenzione), (x) => 'data-row="' + x._src + '"') + '</div>';
+    return h + trucksPanel();
+  }
+  function trucksPanel() {
+    const list = state.res.suppliers.filter((s) => N0(s.T) > 0);
+    let h = '<div class="panel fit"><div class="panel-h"><h3>Camion e minimi d’ordine</h3><small>Solo fornitori con ordini da fare</small></div><div class="trucks">';
+    if (!list.length) h += '<div class="note" style="padding:14px 0">Nessun ordine da fare con vincoli di camion.</div>';
+    list.sort((a, b) => b.T - a.T).forEach((s) => {
+      const tgt = s.U || N0(s.f.palletMin) || 1; const p = Math.min(100, Math.round(s.T / tgt * 100));
+      h += '<div class="truck"><div class="h"><span>' + esc(supplierName(s)) + '</span><span class="num">' + fNum(s.T, 1) + (s.U ? ' / ' + s.U : '') + ' pal.</span></div><div class="s">' + esc(s.V) + '</div><div class="bar ' + (p >= 100 ? 'full' : '') + '"><i style="width:' + p + '%"></i></div></div>';
+    });
+    return h + '</div></div>';
+  }
+
+  function viewRiordino() {
+    const r = state.res; let rows = r.included;
+    const cnt = (f) => r.included.filter(f).length;
+    const pills = [['all', 'Tutti', r.included.length], ['RIORDINA', 'Riordina', cnt((x) => x.AD === 'RIORDINA')], ['DA ANNULLARE', 'Da annullare', cnt((x) => x.AD === 'DA ANNULLARE')], ['SOVRASCORTA', 'Sovrascorta', cnt((x) => x.AD === 'SOVRASCORTA')], ['A FINIRE', 'A finire', cnt((x) => x.AD === 'A FINIRE')], ['OK', 'OK', cnt((x) => x.AD === 'OK')], ['NESSUN CONSUMO', 'Senza consumo', cnt((x) => x.AD === 'NESSUN CONSUMO')], ['TREND', 'Trend +', cnt((x) => x.AO.indexOf('TREND +') === 0)]];
+    const f = state.alertF;
+    if (f === 'TREND') rows = rows.filter((x) => x.AO.indexOf('TREND +') === 0); else if (f !== 'all') rows = rows.filter((x) => x.AD === f);
+    if (state.forn) rows = rows.filter((x) => E.key(x.C) === state.forn);
+    rows = sortRows(rows.filter(matchQ), 'rio', colsRiordino);
+    const full = (state.settings.ui.cols || 'ess') === 'full';
+    const cols = colsRiordino.filter((c) => full || !c.full);
+    const fornOpts = '<option value="">Tutti i fornitori</option>' + r.suppliers.map((s) => '<option value="' + esc(E.key(s.f.code)) + '"' + (state.forn === E.key(s.f.code) ? ' selected' : '') + '>' + esc(supplierName(s)) + '</option>').join('');
+    const shown = rows.slice(0, state.limit);
+    const grouped = !state.sort.rio;
+    const group = grouped ? { key: (x) => E.key(x.C), label: (x, g) => '<b>' + esc(x.C) + '</b> · ' + esc(x.D) + '<span class="bn">' + g.length + ' referenze' + (g.filter((y) => y.AD === 'RIORDINA').length ? ' · <i>' + g.filter((y) => y.AD === 'RIORDINA').length + ' da riordinare</i>' : '') + '</span>' } : null;
+    return warnBoxes() + '<div class="panel fit"><div class="panel-h"><div class="toolbar">' + pills.map((p) => '<button class="pill' + (f === p[0] ? ' on' : '') + '" data-af="' + p[0] + '">' + p[1] + '<span class="c">' + p[2] + '</span></button>').join('') + '</div><div class="toolbar"><select class="sel" id="fornSel">' + fornOpts + '</select><div class="seg"><button data-cols="ess" class="' + (full ? '' : 'on') + '">Essenziale</button><button data-cols="full" class="' + (full ? 'on' : '') + '">Completo</button></div></div></div>' +
+      tableHtml('rio', cols, shown, (x) => 'data-row="' + x._src + '"', group) +
+      (rows.length > shown.length ? '<div class="more"><button class="btn" id="btnMore">Mostra altre ' + Math.min(400, rows.length - shown.length) + ' righe (' + rows.length + ' in totale)</button></div>' : '') +
+      (rows.length === 0 ? '<div class="note">Nessuna riga con questi filtri.</div>' : '') + '</div>';
+  }
+
+  function viewFornitori() {
+    const r = state.res; const rows = r.suppliers.filter((s) => { const q = state.q.trim().toLowerCase(); return !q || (supplierName(s) + ' ' + (s.f.vincolo || '')).toLowerCase().indexOf(q) >= 0; });
+    const incl = (s) => r.included.filter((x) => x.BP === s.i);
+    const cols = [
+      { k: 'n', label: 'Fornitore', cls: 'free', get: (s) => supplierName(s), fmt: (s) => '<b>' + esc(supplierName(s)) + '</b>' },
+      { k: 'lt', label: 'Prodotti nel file', num: 1, get: (s) => s.O, fmt: (s) => (s.O === 0 ? '<span class="chip bad">assente</span>' : s.O) },
+      { k: 'ltf', label: 'Lead time', num: 1, get: (s) => toN(s.f.lt) || null, fmt: (s) => (toN(s.f.lt) ? toN(s.f.lt) : '<span class="chip warn">manca</span>') },
+      { k: 'inc', label: 'In elenco', num: 1, get: (s) => incl(s).length, fmt: (s) => incl(s).length },
+      { k: 'ri', label: 'Da riordinare', num: 1, get: (s) => incl(s).filter((x) => x.AD === 'RIORDINA').length, fmt: (s) => incl(s).filter((x) => x.AD === 'RIORDINA').length },
+      { k: 'v', label: 'Vincolo', get: (s) => s.f.vincolo || '', fmt: (s) => esc(s.f.vincolo || ''), cls: 'dim free' },
+      { k: 'p', label: 'Pallet da ordinare', num: 1, get: (s) => s.T, fmt: (s) => (s.T > 0 ? fNum(s.T, 1) : '') },
+      { k: 'e', label: 'Esito', cls: 'free', get: (s) => s.V, fmt: (s) => (s.V ? '<span class="chip ' + (s.V.indexOf('Mancano') === 0 || s.V.indexOf('Sotto') === 0 ? 'warn' : (s.V.indexOf('Nessun') === 0 ? 'STAB' : 'good')) + '">' + esc(s.V) + '</span>' : '') },
+      { k: 'd', label: 'Data allineata', get: (s) => s.R, fmt: (s) => fDate(s.R) }
+    ];
+    return warnBoxes() + '<div class="panel fit"><div class="panel-h"><h3>' + r.suppliers.length + ' fornitori seguiti</h3><div class="toolbar"><button class="btn small" id="plImport">Importa planner (Excel)</button><button class="btn small" id="plTemplate">Scarica planner attuale</button><button class="btn primary small" data-act="addForn">+ Aggiungi fornitore</button></div></div>' +
+      tableHtml('for', cols, sortRows(rows, 'for', cols), (s) => 'data-forn="' + s.i + '"') + '<div class="note">Clicca un fornitore per modificare camion, pallet minimi, parole chiave e giorni di consegna. Solo i fornitori di questo elenco entrano nel Riordino.</div></div>';
+  }
+
+  function viewLeadTime() {
+    const r = state.res; const ref = state.settings.leadTimeRef; const imp = state.settings.ltImport;
+    let rows = r.all.filter((x) => x.BP !== null);
+    if (state.ltForn) rows = rows.filter((x) => E.key(x.C) === state.ltForn);
+    if (state.ltOnlyEmpty) rows = rows.filter((x) => x.O === null);
+    rows = rows.filter(matchQ);
+    const tot = r.all.filter((x) => x.BP !== null).length, empty = r.all.filter((x) => x.BP !== null && x.O === null).length;
+    const stale = Object.keys(ref).filter((k) => !r.all.some((x) => x.I === k)).length;
+    const opts = '<option value="">Tutti i fornitori</option>' + r.suppliers.map((s) => '<option value="' + esc(E.key(s.f.code)) + '"' + (state.ltForn === E.key(s.f.code) ? ' selected' : '') + '>' + esc(supplierName(s)) + '</option>').join('');
+    const tbl = rows.slice(0, 600).map((x) => '<tr><td class="dim">' + esc(x.C) + '</td><td>' + esc(x.D) + '</td><td class="dim">' + esc(x.I) + '</td><td class="strong">' + esc(x.J) + '</td><td class="dim">' + esc(x.K) + '</td><td class="num"><input class="cell' + (x.O === null ? ' empty' : '') + '" data-lt="' + esc(x.I) + '" value="' + (x.O === null ? '' : x.O) + '" inputmode="numeric" placeholder="gg"></td></tr>').join('');
+    return '<div class="panel fit"><div class="panel-h"><div class="toolbar"><button class="btn primary small" id="plImport">Importa planner (Excel)</button><button class="btn small" id="plTemplate">Scarica planner attuale</button></div><div class="toolbar"><small style="color:var(--muted)">' + (imp ? 'Ultimo import: <b>' + esc(imp.name) + '</b> · ' + new Date(imp.at).toLocaleDateString('it-IT') + ' · ' + imp.n + ' referenze' : 'Nessun planner importato') + '</small></div></div>' +
+      '<div class="panel-h" style="border-top:1px solid var(--line)"><div class="toolbar"><select class="sel" id="ltFornSel">' + opts + '</select><button class="pill' + (state.ltOnlyEmpty ? ' on' : '') + '" id="ltEmpty">Solo senza lead time<span class="c">' + empty + '</span></button></div>' +
+      '<div class="toolbar"><small style="color:var(--muted)">Imposta a tutte le referenze vuote del fornitore scelto:</small><input class="cell" id="ltBulk" placeholder="gg" style="background:var(--card)"><button class="btn small" id="ltBulkBtn">Applica</button></div></div>' +
+      '<div class="tbl-wrap"><table class="t static"><thead><tr><th>Fornitore</th><th>Descr. fornitore</th><th>Prodotto</th><th>Descrizione</th><th>Cat.</th><th class="num">Lead time (gg lavorativi)</th></tr></thead><tbody>' + tbl + '</tbody></table></div>' +
+      '<div class="note">' + tot + ' referenze dei fornitori seguiti nel file di oggi · ' + empty + ' senza lead time (senza lead time non scatta nessun alert).' + (stale ? ' ' + stale + ' lead time salvati riguardano referenze non presenti nel file di oggi: restano memorizzati.' : '') + (rows.length > 600 ? ' Mostrate le prime 600.' : '') + '</div></div>';
+  }
+
+  function viewImpostazioni() {
+    const p = state.settings.params; const ui = state.settings.ui;
+    const inp = (k, label, help, opts) => '<div class="p"><b>' + label + '</b>' + (opts ? '<select data-p="' + k + '">' + opts.map((o) => '<option' + (String(p[k]) === o ? ' selected' : '') + '>' + o + '</option>').join('') + '</select>' : '<input data-p="' + k + '" value="' + esc(p[k]) + '" inputmode="decimal">') + '<small>' + help + '</small></div>';
+    const cats = state.settings.categorie.map((c, i) => '<span class="tag">' + esc(c) + '<button data-delcat="' + i + '">×</button></span>').join('');
+    const dsz = state.data ? (JSON.stringify(packRows(state.data.rows)).length / 1048576) : 0;
+    const sel = (k, opts) => '<select data-ui="' + k + '">' + opts.map(([v, l]) => '<option value="' + v + '"' + (ui[k] === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select>';
+    const aspetto = '<div class="panel"><div class="panel-h"><h3>Aspetto</h3></div><div class="pform"><div class="p"><b>Tema</b>' + sel('theme', [['chiaro', 'Chiaro'], ['scuro', 'Scuro'], ['sistema', 'Come il sistema']]) + '<small>Il tema scuro riposa la vista se lavori a lungo o con poca luce.</small></div><div class="p"><b>Densità delle tabelle</b>' + sel('density', [['comodo', 'Comoda'], ['compatto', 'Compatta']]) + '<small>Compatta mostra più righe nella stessa schermata.</small></div></div></div>';
+    const dati = '<div class="panel"><div class="panel-h"><h3>Dati caricati</h3></div><div style="padding:16px 18px">' + (state.data ? '<div class="kv"><div><span>File</span><b>' + esc(state.data.name) + '</b></div><div><span>Caricato il</span><b>' + new Date(state.data.loadedAt).toLocaleString('it-IT') + '</b></div><div><span>Matrice letta da</span><b>A' + (state.data.headerRow || 6) + '</b></div><div><span>Righe / spazio occupato</span><b>' + fNum(state.data.rows.length) + ' · ' + dsz.toFixed(1).replace('.', ',') + ' MB</b></div></div>' : '<p style="margin:0;color:var(--muted)">Nessun dato caricato.</p>') + '<p class="hint" style="color:var(--muted);line-height:1.5;margin:14px 0">L’app conserva <b>sempre un solo file</b>: ogni nuovo caricamento sostituisce del tutto il precedente, quindi non si accumula nulla. Qui puoi comunque cancellare i dati a mano.</p><button class="btn danger" id="resetDataBtn"' + (state.data ? '' : ' disabled') + '>Elimina i dati caricati</button></div></div>';
+    const planner = '<div class="panel"><div class="panel-h"><h3>Planner fornitori</h3></div><div style="padding:16px 18px"><p class="hint" style="color:var(--muted);line-height:1.5;margin:0 0 14px">Carica il planner Excel (codici fornitore, lead time, vincoli): vedi un’anteprima e confermi tu. ' + (state.settings.ltImport ? 'Ultimo import: <b>' + esc(state.settings.ltImport.name) + '</b> il ' + new Date(state.settings.ltImport.at).toLocaleDateString('it-IT') + '.' : 'Nessun planner importato finora.') + '</p><div class="toolbar"><button class="btn primary" id="plImport">Importa planner (Excel)</button><button class="btn" id="plTemplate">Scarica planner attuale</button></div></div></div>';
+    return aspetto + dati + planner + '<div class="panel"><div class="panel-h"><h3>Parametri degli alert</h3></div><div class="pform">' +
+      inp('weekend', 'Escludi sabato e domenica', 'SI: lead time e date contano solo giorni lavorativi (lun-ven).', ['SI', 'NO']) +
+      inp('sovrascorta', 'Soglia sovrascorta (giorni)', 'Oltre questo margine scatta SOVRASCORTA. Sotto 7 giorni scatta RIORDINA.') +
+      inp('scortaArrivo', 'Scorta all’arrivo (giorni)', 'Giorni di scorta che vuoi ancora avere quando arriva una consegna spostata.') +
+      inp('settCorso', 'Colonna settimana in corso', 'C-1 oppure C-6, come nel report del gestionale.', ['C-1', 'C-6']) +
+      inp('sogliaTrend', 'Soglia trend', 'Scostamento del ritmo recente oltre il quale è considerato in aumento o in calo (0,3 = 30%).') +
+      inp('minTrend', 'Consumo minimo per il trend (colli/sett)', 'Sotto questo consumo il trend non viene valutato.') +
+      inp('minGgProiezione', 'Giorni minimi per proiettare la settimana', 'Giorni lavorativi già trascorsi per proiettare la settimana in corso.') +
+      inp('usaLTFornitore', 'Lead time del fornitore per le referenze nuove', 'SI: le referenze senza lead time proprio usano quello del fornitore (dal planner). NO: restano senza lead time e senza alert.', ['SI', 'NO']) +
+      inp('filtri', 'Selezione automatica righe', 'SI: solo fornitori seguiti, status normale e categorie incluse (più i prodotti F). NO: tutte le righe del file.', ['SI', 'NO']) + '</div></div>' +
+      '<div class="panel"><div class="panel-h"><h3>Categorie incluse (Cat. Sta.)</h3></div><div style="padding:16px 18px"><div class="chips">' + cats + '</div><div class="toolbar" style="margin-top:14px"><input class="cell" id="newCat" placeholder="es. stag" style="background:var(--card);width:140px;text-align:left"><button class="btn small" id="addCat">Aggiungi categoria</button></div><p class="hint" style="color:var(--muted);margin:12px 0 0;line-height:1.5">Entrano nel Riordino le referenze con status normale e una di queste categorie. I prodotti con status <b>F</b> (a finire) entrano sempre, a prescindere dalla categoria, perché serve l’alert quando arrivano a giacenza 0. I prodotti con status <b>A</b> (annullati) restano esclusi.</p></div></div>' +
+      '<div class="panel"><div class="panel-h"><h3>Copia di sicurezza</h3></div><div style="padding:16px 18px" class="toolbar"><button class="btn" id="expSet">Esporta impostazioni</button><button class="btn" id="impSet">Importa impostazioni</button><input type="file" id="impFile" accept=".json" hidden><button class="btn danger" id="resetSet">Ripristina valori iniziali</button></div><p class="note">Fornitori, lead time, categorie e parametri vengono salvati automaticamente su questo computer.</p></div>';
+  }
+
+  // ---- dettaglio riga
+  function openDrawer(src) {
+    const r = state.res.all.find((x) => x._src === src); if (!r) return;
+    const P = state.settings.params; const lead = r.Z === null ? null : r.Z - r.V;
+    const scale = Math.max(30, r.W || 0, r.X || 0, r.Y || 0, (lead || 0) * 1.4, (lead || 0) + P.sovrascorta + 5);
+    const scen = (label, days, marg) => {
+      if (days === null) return '<div class="scen"><div class="row">' + label + '<span>non calcolabile</span></div></div>';
+      const cls = marg === null ? '' : (marg < 7 ? 'bad' : (marg > P.sovrascorta ? 'over' : 'ok'));
+      return '<div class="scen"><div class="row">' + label + '<span>' + fNum(days, 1) + ' gg di vita · margine <b class="' + (marg !== null && marg < 7 ? 'neg' : '') + '">' + fNum(marg, 1) + '</b></span></div><div class="track"><div class="fill ' + cls + '" style="width:' + Math.min(100, days / scale * 100) + '%"></div>' + (lead !== null ? '<div class="lt" style="left:' + Math.min(100, lead / scale * 100) + '%"></div>' : '') + '</div></div>';
+    };
+    let why = '';
+    if (r.AD === 'DA ANNULLARE') why = 'Prodotto <b>a finire (F)</b> con giacenza a 0: va reso <b>A (annullato)</b>.' + (arrivo(r) > 0 ? ' Attenzione: ci sono ancora <b>' + fNum(arrivo(r)) + ' colli in arrivo</b>, verifica prima di annullarlo.' : '');
+    else if (r.AD === 'A FINIRE') why = 'Prodotto <b>a finire (F)</b>: non va riordinato. Quando la giacenza arriva a 0 scatta l’alert per renderlo A. Giacenza di oggi: <b>' + fNum(r.L) + '</b> colli.';
+    else if (r.AD === 'RIORDINA') why = 'Il margine (' + fNum(r.AC, 1) + ' gg) è sotto i 7 giorni: ordina entro il <b>' + fDate(r.AF) + '</b>, consegna prevista il ' + fDate(r.AG) + '.';
+    else if (r.AD === 'SOVRASCORTA') why = 'Il margine (' + fNum(r.AC, 1) + ' gg) supera la soglia di ' + P.sovrascorta + ' giorni: c’è più merce del necessario.';
+    else if (r.AD === 'NESSUN CONSUMO') why = 'Consumo medio pari a zero. <b>Giacenza di oggi: ' + (r.L > 0 ? fNum(r.L) + ' colli' : '0') + '</b>.' + (r.L > 0 ? ' C’è merce a magazzino: verifica se il prodotto va assegnato.' : ' Se arriva merce, ricordati di assegnare il prodotto.');
+    else if (r.AD === 'OK') why = 'Margine di ' + fNum(r.AC, 1) + ' giorni: nei limiti.';
+    else why = 'Manca il lead time: senza non si può calcolare l’alert.';
+    const kv = (a) => '<div class="kv">' + a.filter((x) => x).map((x) => '<div><span>' + x[0] + '</span><b>' + (x[1] === '' || x[1] === null ? '—' : x[1]) + '</b></div>').join('') + '</div>';
+    let h = '<button class="x" id="drawerX">✕</button><h2>' + esc(r.J) + '</h2><div class="sub">' + esc(r.I) + ' · ' + esc(r.C) + ' ' + esc(r.D) + '</div><div style="display:flex;gap:8px;flex-wrap:wrap">' + chipRow(r) + ' ' + chipTrend(r.AO) + '</div><p style="line-height:1.55">' + why + '</p>';
+    h += '<div class="sec"><h4>Quanto dura la merce</h4>' + scen('Solo esistenza di oggi', r.W, r.AA) + scen('Esistenza + PC1', r.X, r.AB) + scen('Esistenza + PC1 + PC2', r.Y, r.AC) + '<div class="legend">La barra rossa verticale è il lead time (' + (lead === null ? 'mancante' : fNum(lead) + ' gg di calendario') + ').</div></div>';
+    h += '<div class="sec"><h4>Scorte e ordini</h4>' + kv([['Giacenza di oggi (colli)', fNum(r.L)], ['Disponibile', fNum(r.U)], ['PC1 colli', fNum(r.P)], ['Data PC1', fDate(r.Q)], ['PC2 colli', fNum(r.R)], ['Data PC2', fDate(r.S)], ['Ordinato senza data', r.T > 0 ? fNum(r.T) : ''], ['gg inevaso', r.AH !== null ? fNum((r.AH || 0) + (r.AI || 0), 1) : '']]) + '</div>';
+    h += '<div class="sec"><h4>Consumo</h4>' + kv([['Medio settimanale', fNum(r.M, 1)], ['Ritmo recente', fNum(r.AM, 1)], ['Scostamento', fPct(r.AN)], ['Margine al ritmo recente', fNum(r.AP, 1)], ['Sett. in corso', fNum(r.AJ, 1)], ['Ultima completa', fNum(r.AK, 1)], ['Penultima', fNum(r.AL, 1)], ['Lead time', r.O === null ? 'mancante' : r.O + ' gg lav.']]) + '</div>';
+    if (r.AE !== null || r.AQ !== null) h += '<div class="sec"><h4>Da ordinare</h4>' + kv([['Colli da ordinare', fNum(r.AE)], ['Colli al ritmo recente', fNum(r.AQ)], ['Colli con vincoli', fNum(r.BL)], ['Pallet', fNum(r.BK, 1)], ['Ordina entro', fDate(r.AF)], ['Consegna prevista', fDate(r.AG)], ['Vincoli', esc(r.BI)]]) + '</div>';
+    if (r.AD === 'SOVRASCORTA') h += '<div class="sec"><h4>Sovrascorta: cosa fare</h4>' + (r.AZ !== null ? kv([['Consegna attuale', fDate(r.AY)], ['Nuova data suggerita', fDate(r.BM)], ['Spostamento (gg)', fNum(r.BN)], ['Colli della consegna', fNum(r.BB)]]) : (r.BC !== null ? kv([['Prossima consegna utile', fDate(r.BC)], ['Ordina entro', fDate(r.BD)]]) : '<p class="hint" style="color:var(--muted)">Nessuna proposta di spostamento (il consumo è in aumento o le consegne sono già vicine).</p>')) + '</div>';
+    h += '<div class="sec"><h4>Anagrafica</h4>' + kv([['Categoria', esc(r.K)], ['Status', r.stato === '0' ? 'normale' : (r.stato === 'F' ? 'F · a finire' : 'A · annullato')], ['Codice ATP', esc(r.Nn === 0 ? '' : r.Nn)], ['Colli x pallet', fNum(r.BJ)], ['Buyer', esc(r.A)], ['Riordinatore', esc(r.B)]]) + '</div>';
+    $('#drawer').innerHTML = h; $('#drawer').classList.add('open');
+  }
+  function closeDrawer() { $('#drawer').classList.remove('open'); }
+
+  // ---- finestra fornitore
+  const FFIELDS = [['vincolo', 'Testo vincolo (mostrato nel Riordino)', 'wide'], ['palletCamion', 'Pallet camion'], ['palletAlt', 'Pallet camion alternativo'], ['palletMin', 'Pallet minimo'], ['minRef', 'Minimo per referenza (SI)'], ['multiplo', 'Multiplo colli'], ['minColli', 'Minimo colli per referenza'], ['kw1', 'Parola chiave 1 (nella descrizione prodotto)'], ['kw2', 'Parola chiave 2'], ['giorno1', 'Giorno consegna 1 (LUN...DOM)'], ['giorno2', 'Giorno consegna 2'], ['gruppo', 'Gruppo pallet (fornitori sullo stesso camion)']];
+  function openForn(i) {
+    const isNew = i === null; const f = isNew ? { code: '' } : state.settings.fornitori[i];
+    let h = '<h3>' + (isNew ? 'Nuovo fornitore' : esc(supplierName(state.res.suppliers[i]))) + '</h3><p class="hint">' + (isNew ? 'Scrivi il codice fornitore: entrerà nel Riordino dal prossimo calcolo.' : 'Modifica i vincoli d’ordine. Lascia vuoto ciò che non serve.') + '</p><div class="form">';
+    h += '<label class="wide">Codice fornitore<input id="f_code" value="' + esc(f.code) + '"' + (isNew ? '' : ' readonly') + '></label>';
+    FFIELDS.forEach(([k, l, w]) => { h += '<label class="' + (w || '') + '">' + l + '<input id="f_' + k + '" value="' + esc(f[k] === null || f[k] === undefined ? '' : f[k]) + '"></label>'; });
+    h += '</div><div class="actions"><div>' + (isNew ? '' : '<button class="btn danger" id="f_del">Rimuovi fornitore</button>') + '</div><div><button class="btn" id="f_cancel">Annulla</button><button class="btn primary" id="f_save">Salva</button></div></div>';
+    $('#modal').innerHTML = '<div class="modal">' + h + '</div>'; $('#modal').classList.add('open');
+    $('#f_cancel').onclick = closeModal;
+    $('#f_save').onclick = () => {
+      const code = $('#f_code').value.trim(); if (!code) { toast('Scrivi il codice fornitore', 'err'); return; }
+      if (isNew && state.settings.fornitori.some((x) => E.key(x.code) === code)) { toast('Fornitore già presente', 'err'); return; }
+      const o = isNew ? { code } : state.settings.fornitori[i];
+      FFIELDS.forEach(([k]) => { const v = $('#f_' + k).value.trim(); o[k] = v === '' ? null : (['palletCamion', 'palletAlt', 'palletMin', 'multiplo', 'minColli'].includes(k) && isFinite(Number(v.replace(',', '.'))) ? Number(v.replace(',', '.')) : v); });
+      if (isNew) state.settings.fornitori.push(o);
+      persistSettings(); closeModal(); recompute(); renderNav(); render();
+    };
+    if (!isNew) $('#f_del').onclick = async () => { if (await confirmBox('Rimuovere il fornitore dall’elenco? Le sue referenze usciranno dal Riordino.', 'Rimuovi')) { state.settings.fornitori.splice(i, 1); persistSettings(); closeModal(); recompute(); renderNav(); render(); } };
+  }
+  function closeModal() { $('#modal').classList.remove('open'); }
+  function confirmBox(msg, okLabel) {
+    return new Promise((resolve) => {
+      $('#modal').innerHTML = '<div class="modal" style="width:min(460px,92vw)"><h3>Confermi?</h3><p class="hint" style="line-height:1.5;margin:8px 0 0">' + msg + '</p><div class="actions"><div></div><div><button class="btn" id="cf_no">Annulla</button><button class="btn danger" id="cf_yes" style="border-color:var(--red)">' + (okLabel || 'Conferma') + '</button></div></div></div>';
+      $('#modal').classList.add('open');
+      $('#cf_no').onclick = () => { closeModal(); resolve(false); };
+      $('#cf_yes').onclick = () => { closeModal(); resolve(true); };
+    });
+  }
+
+  // ---- planner (import da Excel): fornitori, lead time e vincoli
+  const nrm = (x) => String(x === null || x === undefined ? '' : x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+  const nk = (x) => String(x === null || x === undefined ? '' : x).trim().replace(/\.0+$/, '').replace(/^0+/, '').toLowerCase();
+  const parseLT = (v) => { if (isNum(v)) return v > 0 && v <= 365 ? Math.round(v) : null; const m = String(v === null || v === undefined ? '' : v).replace(',', '.').match(/\d+(\.\d+)?/); if (!m) return null; const n = Math.round(Number(m[0])); return n > 0 && n <= 365 ? n : null; };
+  function plDetect(aoa) {
+    const rxLT = /lead\s*-?\s*time|(^|\W)lt(\W|$)|giorni|tempo\s+(di\s+)?(consegna|approvv|riordino)|^gg(\W|$)|\bgg\b/;
+    const rxProd = /(^|\W)(prodotto|articolo|art\.?|sku|codice\s*art|cod\.?\s*art)(\W|$)/;
+    let best = null;
+    for (let r = 0; r < Math.min(aoa.length, 40); r++) {
+      const m = { forn: -1, forn2: -1, desc: -1, vinc: -1, prod: -1, lt: -1 };
+      (aoa[r] || []).map(nrm).forEach((h, i) => {
+        if (!h) return;
+        if (m.lt < 0 && rxLT.test(h)) m.lt = i;
+        else if (m.vinc < 0 && /minimo\s*ordine|vincol|min\.?\s*ord/.test(h)) m.vinc = i;
+        else if (m.forn2 < 0 && /fornitore.*2|forn.*\s2$/.test(h)) m.forn2 = i;
+        else if (m.desc < 0 && /descr|ragione/.test(h) && /fornitore|ragione|forn/.test(h)) m.desc = i;
+        else if (m.prod < 0 && rxProd.test(h) && !/descr/.test(h)) m.prod = i;
+        else if (m.forn < 0 && /fornitore|(^|\W)forn\.?(\W|$)|cod\.?\s*forn/.test(h) && !/descr|ragione|nome|denomin/.test(h)) m.forn = i;
+      });
+      const score = (m.lt >= 0 ? 2 : 0) + (m.prod >= 0 || m.forn >= 0 ? 2 : 0) + (m.vinc >= 0 ? 1 : 0);
+      if (m.lt >= 0 && (m.prod >= 0 || m.forn >= 0)) { best = { h: r, map: m, score }; break; }
+      if (!best && (m.prod >= 0 || m.forn >= 0)) best = { h: r, map: m, score };
+    }
+    if (!best) { const r0 = aoa.findIndex((r) => r && r.some((v) => v !== null && v !== '')); best = { h: Math.max(0, r0), map: { forn: -1, forn2: -1, desc: -1, vinc: -1, prod: -1, lt: -1 }, score: 0 }; }
+    return best;
+  }
+  function plSheetRows(ws) { const rg = XLSX.utils.decode_range(ws['!ref'] || 'A1:A1'); const rows = []; for (let r = 0; r <= rg.e.r; r++) { const row = []; for (let c = 0; c <= rg.e.c; c++) { const cell = ws[XLSX.utils.encode_cell({ r, c })]; row.push(cell && cell.v !== undefined && cell.v !== '' ? cell.v : null); } rows.push(row); } return rows; }
+  function openPlanner(buf, name) {
+    try {
+      const wb = XLSX.read(buf, { type: 'array' });
+      const sheets = wb.SheetNames.map((n) => ({ n, aoa: plSheetRows(wb.Sheets[n]) })).filter((s) => s.aoa.length);
+      if (!sheets.length) { toast('Il file è vuoto', 'err'); return; }
+      const pick = sheets.find((s) => plDetect(s.aoa).score >= 4) || sheets[0];
+      state.pl = { name, sheets, sheet: pick.n, opts: { lt: true, vinc: true, add: true, fallback: true, over: true } };
+      plSetSheet(pick.n); plRender();
+    } catch (e) { toast('Impossibile leggere il planner: ' + e.message, 'err'); }
+  }
+  function plSetSheet(n) {
+    const pl = state.pl; pl.sheet = n; const aoa = pl.sheets.find((s) => s.n === n).aoa; const d = plDetect(aoa);
+    pl.aoa = aoa; pl.h = d.h; pl.map = d.map; pl.mode = d.map.prod >= 0 ? 'prod' : 'forn'; pl.opts.vinc = d.map.vinc >= 0;
+  }
+  const supplierIndex = () => { const m = new Map(); if (!state.res) return null; state.res.all.forEach((x) => { const k = E.key(x.C); if (!m.has(k)) m.set(k, { n: 0, descr: x.D, descrs: [], prods: [] }); const o = m.get(k); o.n++; o.descrs.push(x.J); o.prods.push(x.I); }); return m; };
+  const FIELDS = ['vincolo', 'palletCamion', 'palletAlt', 'palletMin', 'minRef', 'multiplo', 'minColli', 'kw1', 'kw2', 'giorno1', 'giorno2'];
+  function plInterpret(p, group) {
+    const parts = [];
+    if (p.palletCamion) parts.push('camion ' + p.palletCamion + (p.palletAlt ? ' / ' + p.palletAlt : '') + ' pallet');
+    if (p.palletMin) parts.push('minimo ' + p.palletMin + ' pallet' + (p.minRef ? ' per referenza' : ''));
+    if (p.multiplo) parts.push('multipli di ' + p.multiplo + ' colli');
+    if (p.minColli) parts.push('min ' + p.minColli + ' colli/referenza');
+    if (p.kw1) parts.push('solo «' + p.kw1 + (p.kw2 ? '» o «' + p.kw2 : '') + '»');
+    if (p.giorno1) parts.push('consegna ' + p.giorno1 + (p.giorno2 ? '/' + p.giorno2 : ''));
+    if (group) parts.push('gruppo ' + group);
+    return parts.length ? parts.join(' · ') : 'nessun vincolo numerico: min. 1 pallet per referenza';
+  }
+  function plCompute() {
+    const pl = state.pl, m = pl.map; const res = { stats: {}, rows: [], upd: new Map(), incompleto: false };
+    const needLT = m.lt < 0 && !(pl.opts.vinc && m.vinc >= 0);
+    if (pl.mode === 'prod') {                                                   // elenco per referenza (codice prodotto -> lead time)
+      if (m.lt < 0 || m.prod < 0 || !state.res) { res.incompleto = true; return res; }
+      const byProd = new Map(); state.res.all.forEach((x) => { byProd.set(nk(x.I), x.I); });
+      const cur = state.settings.leadTimeRef; const st = { righe: 0, valide: 0, scartate: 0, trovate: 0, nonTrovate: 0, nuove: 0, modificate: 0 }; const nonTrov = new Set();
+      for (let i = pl.h + 1; i < pl.aoa.length; i++) {
+        const row = pl.aoa[i]; if (!row || row.every((v) => v === null)) continue; st.righe++;
+        const lt = parseLT(row[m.lt]); const key = row[m.prod];
+        if (lt === null || key === null || key === '') { st.scartate++; continue; } st.valide++;
+        if (!byProd.has(nk(key))) { nonTrov.add(nk(key)); continue; }
+        const p = byProd.get(nk(key)); if (!pl.opts.over && cur[p] > 0) continue; res.upd.set(p, lt);
+      }
+      st.nonTrovate = nonTrov.size; st.trovate = res.upd.size; res.upd.forEach((lt, p) => { if (!(cur[p] > 0)) st.nuove++; else if (cur[p] !== lt) st.modificate++; });
+      res.stats = st; return res;
+    }
+    if (m.forn < 0 || needLT) { res.incompleto = true; return res; }
+    const idx = supplierIndex(); const P = window.Planner;
+    const rows = P.readRows(pl.aoa, pl.h, m);
+    rows.forEach((r) => { const ds = []; r.codes.forEach((c) => { const si = idx && idx.get(c); if (si) si.descrs.forEach((d) => ds.push(d)); }); r.parsed = P.parseVincolo(pl.opts.vinc ? r.text : '', ds); });
+    P.linkGroups(rows);
+    const tracked = new Map(); state.settings.fornitori.forEach((f, i) => tracked.set(E.key(f.code), i));
+    const st = { fornitori: rows.length, codici: 0, trovati: 0, assenti: 0, nuovi: 0, verifica: 0, ltCambiati: 0, righeLT: 0 };
+    rows.forEach((r) => {
+      r.pres = r.codes.map((c) => ({ c, n: idx ? (idx.get(c) ? idx.get(c).n : 0) : null, tracked: tracked.has(c) }));
+      st.codici += r.codes.length; r.pres.forEach((p) => { if (p.n === null) return; if (p.n > 0) st.trovati++; else st.assenti++; if (!p.tracked && p.n > 0) st.nuovi++; });
+      if (pl.opts.vinc && r.parsed.conf === 'verifica') st.verifica++;
+      r.stato = r.pres.every((p) => p.n === 0) ? 'assente' : (r.pres.some((p) => !p.tracked && (p.n === null || p.n > 0)) ? 'nuovo' : (pl.opts.vinc && r.parsed.conf === 'verifica' ? 'verifica' : 'ok'));
+      r.cur = r.codes.map((c) => state.settings.fornitori[tracked.get(c)]).filter(Boolean);
+      if (pl.opts.lt && r.lt !== null) { if (r.cur.some((f) => toN(f.lt) !== r.lt)) st.ltCambiati++; }
+      if (m.lt >= 0 && r.lt === null) st.righeLT++;
+    });
+    res.rows = rows; res.stats = st; return res;
+  }
+  const toN = (x) => (isNum(x) ? x : (x !== null && x !== undefined && x !== '' && isFinite(Number(x)) ? Number(x) : 0));
+  function plRender() {
+    const pl = state.pl; const hdr = pl.aoa[pl.h] || []; const m = pl.map; const o = pl.opts;
+    const opt = (sel) => '<option value="-1">— nessuna —</option>' + hdr.map((h, i) => '<option value="' + i + '"' + (sel === i ? ' selected' : '') + '>' + colName(i) + ': ' + esc(String(h === null ? '(vuota)' : h).replace(/\s+/g, ' ').slice(0, 40)) + '</option>').join('');
+    const res = plCompute(); const st = res.stats;
+    const chk = (id, label, on, dis) => '<label class="ck"><input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + (dis ? ' disabled' : '') + '> ' + label + '</label>';
+    const lbl = (i) => (i >= 0 ? colName(i) : '—');
+    let h = '<h3>Importa planner</h3><p class="hint">File: <b>' + esc(pl.name) + '</b> · ' + (pl.mode === 'forn' ? 'elenco per fornitore' : 'elenco per referenza') + '. Controlla l’anteprima: non cambia nulla finché non confermi.</p>';
+    h += '<div class="pl-cols">Colonne riconosciute: fornitore <b>' + lbl(m.forn) + '</b> · fornitore 2 <b>' + lbl(m.forn2) + '</b> · descrizione <b>' + lbl(m.desc) + '</b> · vincoli <b>' + lbl(m.vinc) + '</b> · lead time <b>' + lbl(m.lt) + '</b> · intestazioni in riga <b>' + (pl.h + 1) + '</b></div>';
+    h += '<details class="pl-det"><summary>Modifica colonne</summary><div class="form">' + (pl.sheets.length > 1 ? '<label class="wide">Foglio<select id="pl_sheet">' + pl.sheets.map((s) => '<option' + (s.n === pl.sheet ? ' selected' : '') + '>' + esc(s.n) + '</option>').join('') + '</select></label>' : '') +
+      '<label>Riga delle intestazioni<input id="pl_h" value="' + (pl.h + 1) + '" inputmode="numeric"></label><label>Tipo di elenco<select id="pl_mode"><option value="forn"' + (pl.mode === 'forn' ? ' selected' : '') + '>Per fornitore (lead time e vincoli)</option><option value="prod"' + (pl.mode === 'prod' ? ' selected' : '') + '>Per referenza (codice prodotto)</option></select></label>' +
+      '<label>Colonna fornitore<select id="pl_cf">' + opt(m.forn) + '</select></label><label>Colonna fornitore 2<select id="pl_cf2">' + opt(m.forn2) + '</select></label><label>Colonna prodotto<select id="pl_cp">' + opt(m.prod) + '</select></label><label>Colonna vincoli<select id="pl_cv">' + opt(m.vinc) + '</select></label><label>Colonna lead time<select id="pl_cl">' + opt(m.lt) + '</select></label></div></details>';
+    h += '<div class="pl-opts">' + chk('pl_o_lt', 'Importa lead time', o.lt) + chk('pl_o_vinc', 'Importa vincoli (colonna “minimo ordine”)', o.vinc, m.vinc < 0) + chk('pl_o_add', 'Aggiungi i fornitori non ancora seguiti', o.add) + chk('pl_o_fb', 'Usa il lead time del fornitore anche per le referenze nuove', o.fallback) + chk('pl_o_over', 'Sostituisci i lead time già presenti', o.over) + '</div>';
+    if (res.incompleto) h += '<div class="alert-box" style="margin-top:14px">Scegli le colonne ' + (pl.mode === 'prod' ? 'del prodotto e del lead time (serve aver caricato il sottoscorta)' : 'del fornitore e del lead time o dei vincoli') + ' per vedere l’anteprima.</div>';
+    else if (pl.mode === 'prod') h += '<div class="pl-stats"><div><b>' + st.righe + '</b><span>righe lette</span></div><div><b>' + st.trovate + '</b><span>referenze da aggiornare</span></div><div><b>' + st.nuove + '</b><span>nuove</span></div><div><b>' + st.modificate + '</b><span>modificate</span></div><div class="' + (st.nonTrovate ? 'w' : '') + '"><b>' + st.nonTrovate + '</b><span>non nel file di oggi</span></div><div class="' + (st.scartate ? 'w' : '') + '"><b>' + st.scartate + '</b><span>righe scartate</span></div></div>';
+    else {
+      const have = !!state.res;
+      h += '<div class="pl-stats"><div><b>' + st.fornitori + '</b><span>fornitori nel planner</span></div><div class="' + (have && st.assenti ? 'bad' : '') + '"><b>' + (have ? st.trovati + ' / ' + st.codici : '—') + '</b><span>codici trovati nel sottoscorta</span></div><div class="' + (st.assenti ? 'bad' : '') + '"><b>' + (have ? st.assenti : '—') + '</b><span>codici assenti</span></div><div><b>' + (have ? st.nuovi : '—') + '</b><span>fornitori nuovi</span></div><div class="' + (st.verifica ? 'w' : '') + '"><b>' + st.verifica + '</b><span>vincoli da verificare</span></div><div><b>' + st.ltCambiati + '</b><span>lead time cambiati</span></div></div>';
+      if (!have) h += '<div class="alert-box">Non hai ancora caricato il sottoscorta: non posso verificare se i codici fornitore ci sono. Puoi importare lo stesso, ma conviene caricarlo prima.</div>';
+      const badge = { ok: '<span class="chip good">ok</span>', verifica: '<span class="chip warn">da verificare</span>', nuovo: '<span class="chip FINIRE">nuovo</span>', assente: '<span class="chip bad">non nel file</span>' };
+      h += '<div class="tbl-wrap pl-tbl"><table class="t static mini"><thead><tr><th>Fornitore</th><th>Descrizione</th><th class="num">LT</th><th>Vincolo scritto nel planner</th><th>Come lo leggo</th><th>Stato</th></tr></thead><tbody>' +
+        res.rows.map((r) => '<tr><td>' + r.pres.map((p) => '<span class="cd ' + (p.n === null ? '' : (p.n > 0 ? 'y' : 'n')) + '" title="' + (p.n === null ? 'non verificato' : (p.n > 0 ? p.n + ' referenze nel sottoscorta' : 'assente nel sottoscorta')) + '">' + esc(p.c) + (p.n === null ? '' : (p.n > 0 ? ' ✓' : ' ✗')) + '</span>').join(' ') + '</td><td class="free">' + esc(r.desc) + '</td><td class="num">' + (r.lt === null ? '<span class="chip warn">—</span>' : r.lt) + '</td><td class="free dim">' + esc(r.text) + '</td><td class="free ' + (r.parsed.conf === 'verifica' ? 'amb' : 'dim') + '" title="' + esc(r.parsed.notes.join(' — ')) + '">' + esc(o.vinc ? plInterpret(r.parsed, r.group) : '—') + '</td><td>' + badge[r.stato] + '</td></tr>').join('') + '</tbody></table></div><p class="hint" style="margin:10px 0 0;line-height:1.5">Dove il planner non scrive niente il vincolo è di <b>almeno 1 pallet per referenza</b> (colli per pallet dal sottoscorta). I vincoli “da verificare” contengono note libere o numeri ambigui: passa il mouse sulla colonna “Come lo leggo” per il dettaglio, e dopo l’import puoi correggerli dalla scheda Fornitori. I fornitori che non sono nel planner restano com’erano.</p>';
+    }
+    const can = !res.incompleto && (pl.mode === 'forn' ? res.rows.length > 0 : res.upd.size > 0);
+    h += '<div class="actions"><div></div><div><button class="btn" id="pl_cancel">Annulla</button><button class="btn primary" id="pl_apply"' + (can ? '' : ' disabled') + '>Importa</button></div></div>';
+    $('#modal').innerHTML = '<div class="modal wide">' + h + '</div>'; $('#modal').classList.add('open');
+    $('#pl_cancel').onclick = () => { closeModal(); state.pl = null; };
+    const on = (id, fn) => { const el = $(id); if (el) el.onchange = fn; };
+    on('#pl_sheet', (e) => { plSetSheet(e.target.value); plRender(); });
+    on('#pl_h', (e) => { const v = Math.max(1, parseInt(e.target.value, 10) || 1) - 1; const d = plDetect(pl.aoa.slice(v)); pl.h = v; pl.map = d.h === 0 ? d.map : pl.map; plRender(); });
+    on('#pl_mode', (e) => { pl.mode = e.target.value; plRender(); });
+    [['#pl_cf', 'forn'], ['#pl_cf2', 'forn2'], ['#pl_cp', 'prod'], ['#pl_cv', 'vinc'], ['#pl_cl', 'lt']].forEach(([id, k]) => on(id, (e) => { pl.map[k] = Number(e.target.value); if (k === 'vinc') pl.opts.vinc = pl.map.vinc >= 0; plRender(); }));
+    [['#pl_o_lt', 'lt'], ['#pl_o_vinc', 'vinc'], ['#pl_o_add', 'add'], ['#pl_o_fb', 'fallback'], ['#pl_o_over', 'over']].forEach(([id, k]) => on(id, (e) => { pl.opts[k] = e.target.checked; plRender(); }));
+    $('#pl_apply').onclick = () => plApply(res);
+  }
+  function plApply(res) {
+    const pl = state.pl, o = pl.opts, S = state.settings; const idx = supplierIndex();
+    if (pl.mode === 'prod') {
+      res.upd.forEach((lt, p) => { S.leadTimeRef[p] = lt; });
+      S.ltImport = { name: pl.name, at: Date.now(), n: res.upd.size };
+      persistSettings(); recompute(); closeModal(); state.pl = null; renderNav(); render();
+      toast('Planner importato: ' + res.stats.nuove + ' lead time nuovi, ' + res.stats.modificate + ' modificati.', 'ok'); return;
+    }
+    let nuovi = 0, agg = 0, ltSet = 0;
+    res.rows.forEach((r) => {
+      r.codes.forEach((c) => {
+        let i = S.fornitori.findIndex((f) => E.key(f.code) === c); const present = idx ? (idx.get(c) ? idx.get(c).n > 0 : false) : true;
+        if (i < 0) { if (!o.add || !present) return; S.fornitori.push({ code: c, lt: null }); i = S.fornitori.length - 1; nuovi++; } else agg++;
+        const f = S.fornitori[i];
+        if (o.vinc) { FIELDS.forEach((k) => { f[k] = r.parsed[k]; }); f.gruppo = r.group || null; if (r.parsed.vincolo && r.parsed.kw1 === null && r.parsed.leftover.length === 0) { /* testo gia' normalizzato */ } }
+        if (o.lt && r.lt !== null) {
+          f.lt = r.lt; const si = idx && idx.get(c);
+          if (si) si.prods.forEach((p) => { if (o.over || !(S.leadTimeRef[p] > 0)) { S.leadTimeRef[p] = r.lt; ltSet++; } });
+        }
+      });
+    });
+    if (o.lt) S.params.usaLTFornitore = o.fallback ? 'SI' : 'NO';
+    S.ltImport = { name: pl.name, at: Date.now(), n: res.rows.length };
+    persistSettings(); recompute(); closeModal(); state.pl = null; renderNav(); render();
+    toast('Planner importato: ' + res.rows.length + ' fornitori (' + nuovi + ' nuovi, ' + agg + ' aggiornati).', 'ok');
+  }
+  async function planTemplate() {
+    const rows = state.settings.fornitori.map((f) => { const si = state.res && state.res.all.find((x) => E.key(x.C) === E.key(f.code)); return [Number(f.code) || f.code, null, (si && si.D) || f.descr || '', null, f.vincolo || null, f.lt || null, null]; });
+    const aoa = [['CODICE FORNITORE', 'CODICE FORNITORE 2', 'DESCRIZIONE FORNITORE', 'NOTE', 'MINIMO ORDINE', 'LEAD TIME', 'NOTE']].concat(rows);
+    const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [{ wch: 18 }, { wch: 20 }, { wch: 42 }, { wch: 20 }, { wch: 46 }, { wch: 11 }, { wch: 14 }];
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Foglio1');
+    const p = await store.saveFile('Planner_fornitori.xlsx', new Uint8Array(XLSX.write(wb, { bookType: 'xlsx', type: 'array' })));
+    if (p) toast('Planner salvato: modificalo in Excel e reimportalo.', 'ok');
+  }
+
+  // ---- esportazione (stesso impianto dei fogli RIORDINO / SUMMARY del modello Excel)
+  function buildSpec() {
+    const r = state.res; const c = r.counts; const today = r.today;
+    const mkr = (cols, rows) => rows.map((x, i) => cols.map((col) => (col.h === '#' ? i + 1 : col.v(x, i))));
+    const col = (h, w, v, o) => Object.assign({ h, w, v }, o || {});
+    const alertTxt = (x) => x.ADx || x.AD;
+    const riord = [
+      col('#', 5.42, null), col('Forn.', 13, (x) => x.C), col('Descr. Fornitore', 32.71, (x) => x.D), col('Cat.\nSta.', 7.57, (x) => x.F), col('Status', 13, (x) => x.H), col('Prodotto', 10.85, (x) => x.I),
+      col('Descrizione Prodotto', 39.29, (x) => x.J), col('Cat.\nSta.', 7.57, (x) => x.K), col('CARD\nCodice ATP', 10.85, (x) => x.Nn), col('Data\nPC 1', 12, (x) => x.Q, { k: 'd', f: 'dd/mm/yyyy' }),
+      col('Disponibile\n(colli)', 13.15, (x) => x.U, { f: '#,##0' }), col('Margine\ngg', 9.86, (x) => x.AC, { f: '0.0' }), col('ALERT', 30, alertTxt, { al: 1 }), col('Colli da\nordinare', 10.85, (x) => x.AE, { f: '#,##0' }),
+      col("Consegna se ordini\nentro l’ultimo giorno", 18.57, (x) => x.AG, { k: 'd', f: 'dd/mm/yyyy' }), col('ALERT TREND', 29.42, (x) => x.AO, { al: 1 }), col('Data\nPC 2', 12, (x) => x.S, { k: 'd', f: 'dd/mm/yyyy' }),
+      col('Sovrascorta:\nnuova data\n(allineata fornitore)', 14.14, (x) => x.BM, { k: 'd', f: 'dd/mm/yyyy' }), col('Sovrascorta:\ncolli della\nconsegna', 12, (x) => x.BB, { f: '#,##0' }),
+      col('Sovrascorta:\nprossima consegna\nutile (no ordini)', 17.42, (x) => x.BC, { k: 'd', f: 'dd/mm/yyyy' }), col('Ordina entro\n(per quella\nconsegna)', 14.14, (x) => x.BD, { k: 'd', f: 'dd/mm/yyyy' }),
+      col('VINCOLI', 34, (x) => x.BI), col('Pallet da\nordinare', 10, (x) => x.BK, { f: '0.0' }), col('Colli con\nvincoli di riga', 12, (x) => x.BL, { f: '#,##0' }),
+      col('Margine gg\nsolo esistenza', 12, (x) => x.AA, { f: '0.0' }), col('Margine gg\nesistenza + PC1', 12, (x) => x.AB, { f: '0.0' }), col('Giacenza\noggi (colli)', 12, (x) => x.L, { f: '#,##0' })
+    ];
+    const summ = [
+      col('#', 5.42, null), col('Segnalazione', 15.29, (x) => (x.AD === 'RIORDINA' ? 'RIORDINA' : (x.AD === 'DA ANNULLARE' ? 'DA ANNULLARE' : 'TREND +')), { al: 1 }), col('Buyer', 6.57, (x) => x.A), col('Forn.', 7.57, (x) => x.C), col('Descr. Fornitore', 30.57, (x) => x.D),
+      col('Prodotto', 10.85, (x) => x.I), col('Descrizione Prodotto', 37, (x) => x.J), col('Esistenza\n(colli)', 10.85, (x) => x.L, { f: '#,##0' }), col('Colli\nOrd. 1', 9.86, (x) => x.P, { f: '#,##0' }),
+      col('Data\nPC 1', 12, (x) => x.Q, { k: 'd', f: 'dd/mm/yyyy' }), col('Colli\nOrd. 2', 9.86, (x) => x.R, { f: '#,##0' }), col('Data\nPC 2', 12, (x) => x.S, { k: 'd', f: 'dd/mm/yyyy' }),
+      col('Disponibile\n(colli)', 13.15, (x) => x.U, { f: '#,##0' }), col('Consumo medio\nsett.', 13, (x) => x.M, { f: '#,##0.0' }), col('Ritmo recente\nsett.', 13, (x) => x.AM, { f: '#,##0.0' }),
+      col('Scost.\nvs medio', 9.86, (x) => x.AN, { f: '0%' }), col('Lead\ntime', 7.57, (x) => x.O, { f: '0' }), col('Giorni\ndi vita', 9.86, (x) => x.Y, { f: '0.0' }), col('Margine\ngg', 13, (x) => x.AC, { f: '0.0' }),
+      col('gg\ninevaso', 13, (x) => (x.AH === null ? null : (x.AH || 0) + (x.AI || 0)), { f: '0.0' }), col('ALERT TREND', 28.29, (x) => x.AO, { al: 1 }), col('Colli da\nordinare', 10.85, (x) => x.AE, { f: '#,##0' }),
+      col('Colli\n(ritmo recente)', 13.15, (x) => x.AQ, { f: '#,##0' }), col('Ordina\nentro il', 13, (x) => x.AF, { k: 'd', f: 'dd/mm/yyyy' }), col('Consegna\nprevista', 13, (x) => x.AG, { k: 'd', f: 'dd/mm/yyyy' })
+    ];
+    const att = r.included.filter((x) => x.AD === 'DA ANNULLARE' || x.AD === 'A FINIRE' || x.AD === 'NESSUN CONSUMO').sort((a, b) => ALERT_RANK[a.AD] - ALERT_RANK[b.AD] || String(a.D).localeCompare(String(b.D), 'it'));
+    const statoCols = [
+      col('#', 5.42, null), col('Stato', 32, alertTxt, { al: 1 }), col('Forn.', 9, (x) => x.C), col('Descr. Fornitore', 32, (x) => x.D), col('Prodotto', 10.85, (x) => x.I), col('Descrizione Prodotto', 39, (x) => x.J),
+      col('Giacenza\ndi oggi (colli)', 14, (x) => x.L, { f: '#,##0' }), col('Colli in\narrivo', 11, (x) => arrivo(x) || null, { f: '#,##0' }), col('Prima\nconsegna', 12, (x) => x.Q, { k: 'd', f: 'dd/mm/yyyy' }),
+      col('Cosa fare', 52, (x) => (x.AD === 'DA ANNULLARE' ? 'Portare il prodotto a stato A' + (arrivo(x) > 0 ? ' (verificare gli ordini in arrivo)' : '') : (x.AD === 'A FINIRE' ? 'Non riordinare: a giacenza 0 diventa A' : (x.L > 0 ? 'Giacenza presente: verificare se va assegnato' : 'Giacenza a 0: assegnare quando arriva merce'))))
+    ];
+    const incl = (s) => r.included.filter((x) => x.BP === s.i);
+    const forn = [
+      col('Fornitore', 12, (s) => s.f.code), col('Descrizione', 40, (s) => supplierName(s).split(' · ').slice(1).join(' · ')), col('Vincolo', 40, (s) => s.f.vincolo), col('Prodotti\nnel file', 11, (s) => s.O),
+      col('In\nelenco', 10, (s) => incl(s).length), col('Da\nriordinare', 11, (s) => incl(s).filter((x) => x.AD === 'RIORDINA').length), col('Pallet da\nordinare', 12, (s) => (s.T > 0 ? s.T : null), { f: '0.0' }),
+      col('Camion di\nriferimento', 12, (s) => s.U), col('Esito vincolo', 44, (s) => s.V), col('Data\nallineata', 12, (s) => s.R, { k: 'd', f: 'dd/mm/yyyy' })
+    ];
+    const nTrendOnly = r.summary.filter((x) => x.AD !== 'RIORDINA' && x.AD !== 'DA ANNULLARE').length;
+    const strip = (cols) => cols.map((x) => ({ h: x.h, w: x.w, k: x.k, f: x.f, al: x.al }));
+    return { sheets: [
+      { name: 'RIORDINO', title: 'RIORDINO', freezeCols: 7, headerHeight: 57.75, counters: [['Righe in elenco:', c.righe], ['RIORDINA:', c.riordina], ['DA ANNULLARE:', c.daAnnullare], ['SOVRASCORTA:', c.sovrascorta], ['TREND +:', c.trendPiu], ['Oggi:', today, 'd']], columns: strip(riord), rows: mkr(riord, r.included) },
+      { name: 'SUMMARY', title: 'RIORDINO - ARTICOLI DA GESTIRE', freezeCols: 7, headerHeight: 43.5, counters: [['In elenco:', r.summary.length], ['di cui RIORDINA:', r.summary.filter((x) => x.AD === 'RIORDINA').length], ['DA ANNULLARE:', c.daAnnullare], ['solo TREND:', nTrendOnly], ['Oggi:', today, 'd']], columns: strip(summ), rows: mkr(summ, r.summary) },
+      { name: 'STATO PRODOTTI', title: 'PRODOTTI A FINIRE E SENZA CONSUMO - GIACENZA DI OGGI', freezeCols: 0, headerHeight: 43.5, counters: [['A finire:', c.aFinire], ['Da annullare:', c.daAnnullare], ['Senza consumo con giacenza:', c.nessunConsumoGiac], ['Senza consumo a giacenza 0:', c.nessunConsumoZero], ['Oggi:', today, 'd']], columns: strip(statoCols), rows: mkr(statoCols, att) },
+      { name: 'FORNITORI', title: "FORNITORI - esito vincoli d’ordine", freezeCols: 2, headerHeight: 48, counters: [['Fornitori:', r.suppliers.length], ['Oggi:', today, 'd']], columns: strip(forn), rows: mkr(forn, r.suppliers) }
+    ] };
+  }
+  async function exportXlsx() {
+    if (!state.res) { toast('Carica prima i dati', 'err'); return; }
+    try {
+      const name = 'RIORDINO_' + new Date().toISOString().slice(0, 10) + '.xlsx';
+      const p = await store.exportXlsx(buildSpec(), name);
+      if (p) toast('File salvato: ' + p, 'ok');
+    } catch (e) { console.error(e); toast('Esportazione non riuscita: ' + e.message, 'err'); }
+  }
+
+  // ---- render
+  function render() {
+    const v = VIEWS.find((x) => x.id === state.view);
+    $('#title').textContent = v.title; $('#subtitle').textContent = v.sub;
+    renderNav();
+    const el = $('#content'); const keepScroll = el.scrollTop;
+    $('.search').style.display = ['sintesi', 'riordino', 'fornitori', 'leadtime'].includes(state.view) ? '' : 'none';
+    $('#searchClear').style.display = state.q ? '' : 'none';
+    $('#btnExport').style.display = state.res ? '' : 'none';
+    if (!state.res && state.view !== 'impostazioni') el.innerHTML = emptyView();
+    else el.innerHTML = ({ sintesi: viewSintesi, riordino: viewRiordino, fornitori: viewFornitori, leadtime: viewLeadTime, impostazioni: viewImpostazioni })[state.view]();
+    el.scrollTop = keepScroll;
+  }
+
+  // ---- eventi
+  function bind() {
+    document.addEventListener('click', (e) => {
+      const t = e.target;
+      const g = t.closest('[data-go]'); if (g) { e.preventDefault(); go(g.dataset.go); return; }
+      const so = t.closest('[data-sort]'); if (so) { const [id, k] = so.dataset.sort.split('|'); const s = state.sort[id]; state.sort[id] = s && s.k === k ? (s.dir === 1 ? { k, dir: -1 } : null) : { k, dir: 1 }; render(); return; }
+      const kp = t.closest('[data-filter]'); if (kp) { state.alertF = kp.dataset.filter; state.view = 'riordino'; render(); return; }
+      const af = t.closest('[data-af]'); if (af) { state.alertF = af.dataset.af; state.limit = 400; render(); return; }
+      const cm = t.closest('[data-cols]'); if (cm) { state.settings.ui.cols = cm.dataset.cols; persistSettings(); render(); return; }
+      const rw = t.closest('tr[data-row]'); if (rw) { openDrawer(Number(rw.dataset.row)); return; }
+      const fr = t.closest('tr[data-forn]'); if (fr) { openForn(Number(fr.dataset.forn)); return; }
+      if (t.closest('#btnLoad') || t.closest('#dropzone')) { $('#fileInput').click(); return; }
+      if (t.closest('#drawerX')) { closeDrawer(); return; }
+      if (t.closest('#btnExport')) { exportXlsx(); return; }
+      if (t.closest('#searchClear')) { state.q = ''; $('#search').value = ''; render(); return; }
+      if (t.closest('#btnMore')) { state.limit += 400; render(); return; }
+      if (t.closest('[data-act="addForn"]')) { openForn(null); return; }
+      if (t.closest('#plImport')) { e.preventDefault(); $('#plFile').click(); return; }
+      if (t.closest('#plTemplate')) { planTemplate(); return; }
+      if (t.closest('#ltEmpty')) { state.ltOnlyEmpty = !state.ltOnlyEmpty; render(); return; }
+      if (t.closest('#ltBulkBtn')) {
+        const v = Number($('#ltBulk').value.replace(',', '.')); if (!(v > 0)) { toast('Scrivi i giorni di lead time', 'err'); return; }
+        if (!state.ltForn) { toast('Scegli prima un fornitore', 'err'); return; }
+        let n = 0; state.res.all.forEach((x) => { if (E.key(x.C) === state.ltForn && x.O === null) { state.settings.leadTimeRef[x.I] = v; n++; } });
+        persistSettings(); recompute(); render(); toast('Lead time impostato su ' + n + ' referenze', 'ok'); return;
+      }
+      const dc = t.closest('[data-delcat]'); if (dc) { state.settings.categorie.splice(Number(dc.dataset.delcat), 1); persistSettings(); recompute(); render(); return; }
+      if (t.closest('#addCat')) { const v = $('#newCat').value.trim(); if (v && !state.settings.categorie.some((c) => c.toLowerCase() === v.toLowerCase())) { state.settings.categorie.push(v); persistSettings(); recompute(); render(); } return; }
+      if (t.closest('#resetDataLink') || t.closest('#resetDataBtn')) { e.preventDefault(); if (state.data) confirmBox('Eliminare i dati caricati? Fornitori, lead time e impostazioni restano salvati.', 'Elimina').then((ok) => { if (ok) { state.data = null; state.res = null; store.clearLast(); renderNav(); render(); toast('Dati eliminati. Carica il nuovo file quando vuoi.', 'ok'); } }); return; }
+      if (t.closest('#expSet')) { store.saveFile('impostazioni-alert-riordino.json', new TextEncoder().encode(JSON.stringify(state.settings, null, 1))); return; }
+      if (t.closest('#impSet')) { $('#impFile').click(); return; }
+      if (t.closest('#resetSet')) { confirmBox('Ripristinare fornitori, lead time e parametri iniziali? Le modifiche fatte andranno perse.', 'Ripristina').then((ok) => { if (ok) { const ui = state.settings.ui; state.settings = clone(window.DEFAULT_SETTINGS); state.settings.ui = ui; persistSettings(); recompute(); render(); } }); return; }
+      if (t.classList.contains('modal-wrap')) closeModal();
+    });
+    document.addEventListener('change', (e) => {
+      const t = e.target;
+      if (t.id === 'fileInput') { pickFile(t.files[0]); t.value = ''; return; }
+      if (t.id === 'plFile') { const f = t.files[0]; t.value = ''; if (f) { const rd = new FileReader(); rd.onload = () => openPlanner(new Uint8Array(rd.result), f.name); rd.readAsArrayBuffer(f); } return; }
+      if (t.id === 'fornSel') { state.forn = t.value; render(); return; }
+      if (t.id === 'ltFornSel') { state.ltForn = t.value; render(); return; }
+      if (t.dataset && t.dataset.ui) { state.settings.ui[t.dataset.ui] = t.value; applyTheme(); persistSettings(); return; }
+      if (t.dataset && t.dataset.p) { const k = t.dataset.p; const num = ['sovrascorta', 'scortaArrivo', 'sogliaTrend', 'minTrend', 'minGgProiezione'].includes(k); const v = num ? Number(String(t.value).replace(',', '.')) : t.value; if (num && !isFinite(v)) { toast('Valore non valido', 'err'); render(); return; } state.settings.params[k] = v; persistSettings(); recompute(); renderNav(); toast('Parametro aggiornato: gli alert sono stati ricalcolati', 'ok'); return; }
+      if (t.dataset && t.dataset.lt !== undefined) {
+        const raw = t.value.trim().replace(',', '.'); const v = Number(raw);
+        if (raw === '') delete state.settings.leadTimeRef[t.dataset.lt]; else if (v > 0) state.settings.leadTimeRef[t.dataset.lt] = v; else { toast('Inserisci un numero di giorni', 'err'); return; }
+        t.classList.toggle('empty', raw === ''); persistSettings(); recompute(); renderNav(); return;
+      }
+      if (t.id === 'impFile') { const f = t.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => { try { const s = JSON.parse(rd.result); if (!s.params || !s.fornitori) throw new Error('formato non riconosciuto'); s.ui = state.settings.ui; state.settings = s; persistSettings(); recompute(); render(); toast('Impostazioni importate', 'ok'); } catch (er) { toast('File non valido: ' + er.message, 'err'); } }; rd.readAsText(f); }
+    });
+    $('#search').addEventListener('input', (e) => { state.q = e.target.value; state.limit = 400; clearTimeout(bind._t); bind._t = setTimeout(() => { render(); const s = $('#search'); s.focus(); }, 120); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeDrawer(); closeModal(); } });
+    let depth = 0; const ov = $('#dropOverlay');
+    window.addEventListener('dragenter', (e) => { e.preventDefault(); depth++; ov.classList.add('show'); });
+    window.addEventListener('dragleave', (e) => { e.preventDefault(); depth = Math.max(0, depth - 1); if (!depth) ov.classList.remove('show'); });
+    window.addEventListener('dragover', (e) => e.preventDefault());
+    window.addEventListener('drop', (e) => { e.preventDefault(); depth = 0; ov.classList.remove('show'); const f = e.dataTransfer.files[0]; if (f) pickFile(f); });
+    store.onTestFile((f) => loadBuffer(f.data, f.name));
+  }
+
+  async function init() {
+    const saved = await store.loadSettings();
+    state.settings = saved && saved.params ? saved : clone(window.DEFAULT_SETTINGS);
+    state.settings.params = Object.assign({}, E.DEFAULT_PARAMS, state.settings.params);
+    state.settings.ui = Object.assign({ theme: store.platform === 'web' ? 'sistema' : 'chiaro', density: 'comodo', cols: 'ess' }, window.__arUi || {}, state.settings.ui || {});
+    applyTheme();
+    const last = await store.loadLast();
+    if (last && last.rows) { state.data = Object.assign({}, last, { rows: last.v === 2 ? unpackRows(last.rows) : last.rows.map((r) => r.slice(0, 69)) }); recompute(); }
+    bind(); renderNav(); render();
+    if (store.syncSettings) store.syncSettings(state.settings, (remote) => { remote.ui = state.settings.ui; state.settings = remote; state.settings.params = Object.assign({}, E.DEFAULT_PARAMS, state.settings.params); recompute(); renderNav(); render(); });
+    window.addEventListener('ar-sync', () => renderNav());
+  }
+  init();
+  return { go, loadBuffer, state, buildSpec: () => buildSpec(), openPlanner, planTemplate, toast };
+})();
+
+</script>
+</body>
+</html>
