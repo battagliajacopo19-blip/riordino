@@ -217,6 +217,10 @@ html[data-density="compatto"] .t tr.band td{padding:5px 10px}
 .modal .actions{position:sticky;bottom:-24px;background:var(--card);padding:12px 0 4px;margin-top:14px}
 .empty-planner{margin:18px 0 0;color:var(--muted)}.empty-planner a,.alert-box a{color:var(--blue);font-weight:700}.empty{flex-direction:column}
 
+.riall-h{align-items:flex-start}.riall-h small{color:var(--muted)}.riall-t{display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-size:12px}.riall-t label{display:flex;flex-direction:column;gap:4px;color:var(--muted);font-weight:600;text-align:right}.riall-t a{color:var(--blue);font-weight:600}
+.riall-bar{padding:12px 18px;display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--line)}.riall-bar .bar{flex:0 0 220px;margin:0}.riall-bar span{color:var(--muted);font-size:12.5px}.riall-bar b{color:var(--ink)}
+.t.nosort th{cursor:default}
+
 /* ---- versione web: area sicura, schermi stretti ---- */
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
@@ -627,6 +631,64 @@ window.DEFAULT_SETTINGS = {"params": {"weekend": "SI", "settCorso": "C-1", "sogl
   return { parseVincolo, readRows, linkGroups, display, code };
 });
 
+/* Piano di riallineamento: per i fornitori a carico completo (32/33/66 pallet) porta le referenze alla stessa copertura */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.Riall = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  const num = (x) => { const n = typeof x === 'number' ? x : Number(String(x === null || x === undefined ? '' : x).replace(',', '.')); return isFinite(n) ? n : 0; };
+  const key = (x) => (x === null || x === undefined || x === '' ? '' : String(x).trim());
+  const DEFAULTS = { k: 2, minGap: 1, rounding: 'vicino', camions: [32, 33, 66], targets: {} };
+
+  // res = risultato di Engine.compute, settings = impostazioni complete
+  function plan(res, settings) {
+    const R = Object.assign({}, DEFAULTS, settings.riall || {});
+    const trucks = new Set((R.camions || []).map(Number));
+    const units = new Map();
+    (settings.fornitori || []).forEach((f) => {
+      const cam = num(f.palletCamion), alt = num(f.palletAlt);
+      if (!(trucks.has(cam) || trucks.has(alt))) return;
+      const g = key(f.gruppo); const k = g ? 'G:' + g : 'S:' + key(f.code);
+      if (!units.has(k)) units.set(k, { key: k, gruppo: g || null, codes: [], camion: 0, alt: 0 });
+      const u = units.get(k); u.codes.push(key(f.code)); u.camion = Math.max(u.camion, cam); u.alt = Math.max(u.alt, alt);
+    });
+    const out = [];
+    units.forEach((u) => {
+      const set = new Set(u.codes);
+      const rows = res.included.filter((r) => set.has(key(r.C)) && r.stato === '0' && r.BO === 1 && r.M > 0 && r.Y !== null);
+      if (!rows.length) return;
+      const desc = rows.slice().sort((a, b) => b.Y - a.Y);
+      const k = Math.max(0, Math.min(Number(R.k) || 0, desc.length - 1));
+      const auto = desc[k].Y;                                          // referenza di riferimento: la piu' avanzata dopo aver messo da parte le k con piu' copertura
+      const manual = R.targets && R.targets[u.key] > 0 ? Number(R.targets[u.key]) : null;
+      const T = manual !== null ? manual : auto;
+      const anchor = desc[k];
+      const items = rows.map((r) => {
+        const d7 = r.M / 7; const delta = T - r.Y; const BJ = num(r.BJ);
+        const it = { r, giorni: r.Y, delta, colliTeorici: 0, pallet: null, colli: 0, giorniDopo: r.Y, nota: '' };
+        if (manual === null && r === anchor) { it.nota = 'riferimento'; return it; }
+        if (delta < (Number(R.minGap) || 0) || delta <= 0) { it.nota = delta < 0 ? 'resta sopra' : 'allineata'; return it; }
+        it.colliTeorici = d7 * delta;
+        if (BJ > 0) {
+          const q = it.colliTeorici / BJ; const p = R.rounding === 'eccesso' ? Math.ceil(q - 1e-9) : (q < 0.5 ? 0 : Math.max(1, Math.round(q)));
+          it.pallet = p; it.colli = p * BJ;
+        } else { it.colli = Math.ceil(it.colliTeorici); }
+        it.giorniDopo = r.Y + it.colli / d7;
+        it.nota = it.colli > 0 ? 'ordina' : 'allineata (meno di mezzo pallet)';
+        return it;
+      }).sort((a, b) => b.giorni - a.giorni);
+      const totPal = items.reduce((s, i) => s + (i.pallet || 0), 0);
+      const totColli = items.reduce((s, i) => s + i.colli, 0);
+      const cam = u.camion || u.alt;
+      const r0 = res.included.find((x) => set.has(key(x.C)));
+      out.push({ key: u.key, gruppo: u.gruppo, codes: u.codes, nome: u.codes.map((c) => { const x = res.all.find((y) => key(y.C) === c); return c + ' ' + ((x && x.D) || ''); }), camion: cam, alt: u.alt, target: T, auto, manual, anchor: anchor.I, k, items, totPal, totColli, nOrdina: items.filter((i) => i.colli > 0).length, nSopra: items.filter((i) => i.delta < 0).length, nTot: items.length, mancanti: cam - totPal });
+    });
+    return out.sort((a, b) => a.nome[0].localeCompare(b.nome[0], 'it'));
+  }
+  return { plan, DEFAULTS };
+});
+
 </script>
 <script>
 /* Esportazione Excel: stesso impianto dei fogli RIORDINO / SUMMARY del modello (titolo, riga contatori, intestazioni blu, colori alert) */
@@ -828,12 +890,14 @@ const App = (() => {
     sintesi: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>',
     riordino: '<svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>',
     fornitori: '<svg viewBox="0 0 24 24"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>',
+    riall: '<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/><path d="M3 7h18" stroke-dasharray="2 2"/></svg>',
     leadtime: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
     impostazioni: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>'
   };
   const VIEWS = [
     { id: 'sintesi', label: 'Sintesi', title: 'Sintesi di oggi', sub: 'Quello che richiede un’azione' },
     { id: 'riordino', label: 'Riordino', title: 'Riordino', sub: 'Tutte le referenze dei fornitori seguiti, raggruppate per fornitore' },
+    { id: 'riall', label: 'Riallineamento', title: 'Piano di riallineamento', sub: 'Carichi completi: tutte le referenze portate alla stessa copertura' },
     { id: 'fornitori', label: 'Fornitori', title: 'Fornitori e vincoli d’ordine', sub: 'Camion, pallet minimi, giorni di consegna' },
     { id: 'leadtime', label: 'Lead time', title: 'Lead time per referenza', sub: 'Valori fissi: restano uguali a ogni caricamento' },
     { id: 'impostazioni', label: 'Impostazioni', title: 'Impostazioni', sub: 'Aspetto, parametri degli alert e categorie incluse' }
@@ -997,6 +1061,7 @@ const App = (() => {
     return h;
   }
   function kpi(cls, n, l, f, sub) { return '<div class="card kpi ' + cls + '" data-filter="' + f + '"><div class="n">' + n + '</div><div class="l">' + l + '</div>' + (sub ? '<div class="s">' + sub + '</div>' : '') + '</div>'; }
+  function kpi2(cls, n, l) { return '<div class="card kpi ' + cls + '" style="cursor:default"><div class="n">' + n + '</div><div class="l">' + l + '</div></div>'; }
   function viewSintesi() {
     const r = state.res, c = r.counts;
     let h = warnBoxes();
@@ -1016,6 +1081,32 @@ const App = (() => {
       h += '<div class="truck"><div class="h"><span>' + esc(supplierName(s)) + '</span><span class="num">' + fNum(s.T, 1) + (s.U ? ' / ' + s.U : '') + ' pal.</span></div><div class="s">' + esc(s.V) + '</div><div class="bar ' + (p >= 100 ? 'full' : '') + '"><i style="width:' + p + '%"></i></div></div>';
     });
     return h + '</div></div>';
+  }
+
+
+  // ---- riallineamento (carichi completi)
+  function viewRiall() {
+    const R = state.settings.riall; const plan = window.Riall.plan(state.res, state.settings);
+    const q = state.q.trim().toLowerCase();
+    const units = plan.filter((u) => !q || (u.nome.join(' ') + ' ' + u.items.map((i) => i.r.J).join(' ')).toLowerCase().indexOf(q) >= 0);
+    const totOrd = units.reduce((a, u) => a + u.nOrdina, 0), totPal = units.reduce((a, u) => a + u.totPal, 0);
+    let h = warnBoxes();
+    h += '<div class="panel"><div class="panel-h"><h3>Come calcolo il riallineamento</h3></div><div class="pform">' +
+      '<div class="p"><b>Referenze che possono restare sopra</b><input data-riall="k" value="' + esc(R.k) + '" inputmode="numeric"><small>Le referenze con più copertura (sovrascorta alta) non fanno da riferimento e restano come sono. Il riferimento è la più avanzata tra le altre.</small></div>' +
+      '<div class="p"><b>Differenza minima (giorni)</b><input data-riall="minGap" value="' + esc(R.minGap) + '" inputmode="decimal"><small>Sotto questa differenza la referenza è considerata già allineata.</small></div>' +
+      '<div class="p"><b>Arrotondamento ai pallet</b><select data-riall="rounding"><option value="vicino"' + (R.rounding === 'vicino' ? ' selected' : '') + '>Al pallet più vicino (minimo 1)</option><option value="eccesso"' + (R.rounding === 'eccesso' ? ' selected' : '') + '>Per eccesso (pallet interi)</option></select><small>Con “più vicino”, sotto mezzo pallet la referenza resta com’è.</small></div>' +
+      '<div class="p"><b>Camion considerati (pallet)</b><input data-riall="camions" value="' + esc((R.camions || []).join(', ')) + '"><small>Fornitori con questi carichi completi, separati da virgola.</small></div></div></div>';
+    h += '<div class="cards" style="grid-template-columns:repeat(3,1fr)">' + kpi2('', units.length, 'Fornitori o gruppi con carico completo') + kpi2('red', totOrd, 'Referenze da riallineare') + kpi2('blue', fNum(totPal), 'Pallet proposti in totale') + '</div>';
+    if (!units.length) return h + '<div class="panel fit"><div class="note">Nessun fornitore con carico completo tra quelli configurati. Controlla i camion considerati o importa il planner.</div></div>';
+    units.forEach((u) => {
+      const p = u.camion > 0 ? Math.min(100, Math.round(u.totPal / u.camion * 100)) : 0;
+      h += '<div class="panel fit"><div class="panel-h riall-h"><div><h3>' + esc(u.nome.join(' + ')) + '</h3><small>Camion da <b>' + u.camion + '</b> pallet' + (u.alt && u.alt !== u.camion ? ' (o ' + u.alt + ')' : '') + (u.gruppo ? ' · ordine misto' : '') + ' · riferimento: <b>' + esc((u.items.find((i) => i.r.I === u.anchor) || { r: { J: '' } }).r.J) + '</b></small></div>' +
+        '<div class="riall-t"><label>Copertura da raggiungere<span><input class="cell" data-rtarget="' + esc(u.key) + '" value="' + (u.manual !== null ? esc(u.manual) : '') + '" placeholder="' + fNum(u.auto, 1) + '" inputmode="decimal" style="width:80px"> gg</span></label>' + (u.manual !== null ? '<a href="#" data-rreset="' + esc(u.key) + '">torna al riferimento (' + fNum(u.auto, 1) + ' gg)</a>' : '<small>automatica: ' + fNum(u.auto, 1) + ' gg</small>') + '</div></div>' +
+        '<div class="riall-bar"><div class="bar ' + (p >= 100 ? 'full' : '') + '"><i style="width:' + p + '%"></i></div><span><b>' + fNum(u.totPal) + '</b> pallet proposti su ' + u.camion + ' · ' + u.nOrdina + ' referenze da ordinare, ' + u.nSopra + ' restano sopra' + (u.mancanti > 0 ? ' · per completare il camion restano ' + fNum(u.mancanti) + ' pallet' : (u.mancanti < 0 ? ' · ' + fNum(-u.mancanti) + ' pallet in più del camion' : '')) + '</span></div>' +
+        '<div class="tbl-wrap"><table class="t nosort"><thead><tr><th>Articolo</th><th class="num">Colli x pallet</th><th class="num">Consumo sett.</th><th class="num">Giorni attuali</th><th class="num">Differenza</th><th class="num">Colli teorici</th><th class="num">Pallet</th><th class="num">Colli da ordinare</th><th class="num">Giorni dopo</th><th>Nota</th></tr></thead><tbody>' +
+        u.items.map((i) => '<tr data-row="' + i.r._src + '"><td class="artc">' + artCell(i.r) + '</td><td class="num">' + fNum(i.r.BJ) + '</td><td class="num">' + fNum(i.r.M, 1) + '</td><td class="num">' + fNum(i.giorni, 1) + '</td><td class="num">' + (i.delta > 0 ? '<span class="pos">+' + fNum(i.delta, 1) + '</span>' : fNum(i.delta, 1)) + '</td><td class="num">' + (i.colliTeorici ? fNum(i.colliTeorici) : '') + '</td><td class="num">' + (i.pallet !== null ? fNum(i.pallet) : '') + '</td><td class="num strong">' + (i.colli ? fNum(i.colli) : '') + '</td><td class="num">' + fNum(i.giorniDopo, 1) + '</td><td>' + (i.nota === 'ordina' ? '<span class="chip RIORDINA">ordina</span>' : (i.nota === 'riferimento' ? '<span class="chip FINIRE">riferimento</span>' : (i.nota.indexOf('resta sopra') === 0 ? '<span class="chip NCG">' + esc(i.nota) + '</span>' : '<span class="chip OK">' + esc(i.nota) + '</span>'))) + '</td></tr>').join('') + '</tbody></table></div></div>';
+    });
+    return h + '<p class="note">I giorni sono quelli di vita con esistenza e ordini in arrivo (PC1 e PC2). Colli teorici = consumo giornaliero x differenza di giorni, poi portati ai pallet. Le referenze di un fornitore con vincolo su parole chiave contano solo se il vincolo le riguarda.</p>';
   }
 
   function viewRiordino() {
@@ -1346,6 +1437,12 @@ const App = (() => {
       col('Giacenza\ndi oggi (colli)', 14, (x) => x.L, { f: '#,##0' }), col('Colli in\narrivo', 11, (x) => arrivo(x) || null, { f: '#,##0' }), col('Prima\nconsegna', 12, (x) => x.Q, { k: 'd', f: 'dd/mm/yyyy' }),
       col('Cosa fare', 52, (x) => (x.AD === 'DA ANNULLARE' ? 'Portare il prodotto a stato A' + (arrivo(x) > 0 ? ' (verificare gli ordini in arrivo)' : '') : (x.AD === 'A FINIRE' ? 'Non riordinare: a giacenza 0 diventa A' : (x.L > 0 ? 'Giacenza presente: verificare se va assegnato' : 'Giacenza a 0: assegnare quando arriva merce'))))
     ];
+    const rplan = window.Riall.plan(r, state.settings); const rrows = []; rplan.forEach((u) => u.items.forEach((i) => rrows.push({ u, i })));
+    const rcols = [
+      col('Fornitore / gruppo', 40, (x) => x.u.nome.join(' + ')), col('Camion\n(pallet)', 9, (x) => x.u.camion), col('Copertura da\nraggiungere (gg)', 14, (x) => x.u.target, { f: '0.0' }), col('Forn.', 9, (x) => x.i.r.C), col('Prodotto', 10.85, (x) => x.i.r.I), col('Descrizione Prodotto', 39, (x) => x.i.r.J),
+      col('Colli x\npallet', 9, (x) => x.i.r.BJ || null, { f: '#,##0' }), col('Consumo\nsett.', 10, (x) => x.i.r.M, { f: '#,##0.0' }), col('Giorni di vita\nattuali', 12, (x) => x.i.giorni, { f: '0.0' }), col('Differenza\n(gg)', 11, (x) => x.i.delta, { f: '0.0' }),
+      col('Colli\nteorici', 10, (x) => x.i.colliTeorici || null, { f: '#,##0' }), col('Pallet\nproposti', 10, (x) => (x.i.pallet === null ? null : x.i.pallet), { f: '#,##0' }), col('Colli da\nordinare', 11, (x) => x.i.colli || null, { f: '#,##0' }), col('Giorni dopo\nl’ordine', 12, (x) => x.i.giorniDopo, { f: '0.0' }), col('Nota', 34, (x) => x.i.nota)
+    ];
     const incl = (s) => r.included.filter((x) => x.BP === s.i);
     const forn = [
       col('Fornitore', 12, (s) => s.f.code), col('Descrizione', 40, (s) => supplierName(s).split(' · ').slice(1).join(' · ')), col('Vincolo', 40, (s) => s.f.vincolo), col('Prodotti\nnel file', 11, (s) => s.O),
@@ -1358,6 +1455,7 @@ const App = (() => {
       { name: 'RIORDINO', title: 'RIORDINO', freezeCols: 7, headerHeight: 57.75, counters: [['Righe in elenco:', c.righe], ['RIORDINA:', c.riordina], ['DA ANNULLARE:', c.daAnnullare], ['SOVRASCORTA:', c.sovrascorta], ['TREND +:', c.trendPiu], ['Oggi:', today, 'd']], columns: strip(riord), rows: mkr(riord, r.included) },
       { name: 'SUMMARY', title: 'RIORDINO - ARTICOLI DA GESTIRE', freezeCols: 7, headerHeight: 43.5, counters: [['In elenco:', r.summary.length], ['di cui RIORDINA:', r.summary.filter((x) => x.AD === 'RIORDINA').length], ['DA ANNULLARE:', c.daAnnullare], ['solo TREND:', nTrendOnly], ['Oggi:', today, 'd']], columns: strip(summ), rows: mkr(summ, r.summary) },
       { name: 'STATO PRODOTTI', title: 'PRODOTTI A FINIRE E SENZA CONSUMO - GIACENZA DI OGGI', freezeCols: 0, headerHeight: 43.5, counters: [['A finire:', c.aFinire], ['Da annullare:', c.daAnnullare], ['Senza consumo con giacenza:', c.nessunConsumoGiac], ['Senza consumo a giacenza 0:', c.nessunConsumoZero], ['Oggi:', today, 'd']], columns: strip(statoCols), rows: mkr(statoCols, att) },
+      { name: 'RIALLINEAMENTO', title: 'PIANO DI RIALLINEAMENTO - CARICHI COMPLETI', freezeCols: 6, headerHeight: 43.5, counters: [['Fornitori o gruppi:', rplan.length], ['Referenze da riallineare:', rplan.reduce((a, u) => a + u.nOrdina, 0)], ['Pallet proposti:', rplan.reduce((a, u) => a + u.totPal, 0)], ['Oggi:', today, 'd']], columns: strip(rcols), rows: mkr(rcols, rrows) },
       { name: 'FORNITORI', title: "FORNITORI - esito vincoli d’ordine", freezeCols: 2, headerHeight: 48, counters: [['Fornitori:', r.suppliers.length], ['Oggi:', today, 'd']], columns: strip(forn), rows: mkr(forn, r.suppliers) }
     ] };
   }
@@ -1380,7 +1478,7 @@ const App = (() => {
     $('#searchClear').style.display = state.q ? '' : 'none';
     $('#btnExport').style.display = state.res ? '' : 'none';
     if (!state.res && state.view !== 'impostazioni') el.innerHTML = emptyView();
-    else el.innerHTML = ({ sintesi: viewSintesi, riordino: viewRiordino, fornitori: viewFornitori, leadtime: viewLeadTime, impostazioni: viewImpostazioni })[state.view]();
+    else el.innerHTML = ({ sintesi: viewSintesi, riordino: viewRiordino, riall: viewRiall, fornitori: viewFornitori, leadtime: viewLeadTime, impostazioni: viewImpostazioni })[state.view]();
     el.scrollTop = keepScroll;
   }
 
@@ -1401,6 +1499,7 @@ const App = (() => {
       if (t.closest('#searchClear')) { state.q = ''; $('#search').value = ''; render(); return; }
       if (t.closest('#btnMore')) { state.limit += 400; render(); return; }
       if (t.closest('[data-act="addForn"]')) { openForn(null); return; }
+      const rr = t.closest('[data-rreset]'); if (rr) { e.preventDefault(); delete state.settings.riall.targets[rr.dataset.rreset]; persistSettings(); render(); return; }
       if (t.closest('#plImport')) { e.preventDefault(); $('#plFile').click(); return; }
       if (t.closest('#plTemplate')) { planTemplate(); return; }
       if (t.closest('#ltEmpty')) { state.ltOnlyEmpty = !state.ltOnlyEmpty; render(); return; }
@@ -1415,13 +1514,15 @@ const App = (() => {
       if (t.closest('#resetDataLink') || t.closest('#resetDataBtn')) { e.preventDefault(); if (state.data) confirmBox('Eliminare i dati caricati? Fornitori, lead time e impostazioni restano salvati.', 'Elimina').then((ok) => { if (ok) { state.data = null; state.res = null; store.clearLast(); renderNav(); render(); toast('Dati eliminati. Carica il nuovo file quando vuoi.', 'ok'); } }); return; }
       if (t.closest('#expSet')) { store.saveFile('impostazioni-alert-riordino.json', new TextEncoder().encode(JSON.stringify(state.settings, null, 1))); return; }
       if (t.closest('#impSet')) { $('#impFile').click(); return; }
-      if (t.closest('#resetSet')) { confirmBox('Ripristinare fornitori, lead time e parametri iniziali? Le modifiche fatte andranno perse.', 'Ripristina').then((ok) => { if (ok) { const ui = state.settings.ui; state.settings = clone(window.DEFAULT_SETTINGS); state.settings.ui = ui; persistSettings(); recompute(); render(); } }); return; }
+      if (t.closest('#resetSet')) { confirmBox('Ripristinare fornitori, lead time e parametri iniziali? Le modifiche fatte andranno perse.', 'Ripristina').then((ok) => { if (ok) { const ui = state.settings.ui; state.settings = clone(window.DEFAULT_SETTINGS); state.settings.ui = ui; state.settings.riall = Object.assign({}, window.Riall.DEFAULTS); state.settings.riall.targets = {}; persistSettings(); recompute(); render(); } }); return; }
       if (t.classList.contains('modal-wrap')) closeModal();
     });
     document.addEventListener('change', (e) => {
       const t = e.target;
       if (t.id === 'fileInput') { pickFile(t.files[0]); t.value = ''; return; }
       if (t.id === 'plFile') { const f = t.files[0]; t.value = ''; if (f) { const rd = new FileReader(); rd.onload = () => openPlanner(new Uint8Array(rd.result), f.name); rd.readAsArrayBuffer(f); } return; }
+      if (t.dataset && t.dataset.riall) { const k = t.dataset.riall; const R = state.settings.riall; if (k === 'rounding') R.rounding = t.value; else if (k === 'camions') { const a = t.value.split(/[^0-9]+/).map(Number).filter((x) => x > 0); R.camions = a.length ? a : [32, 33, 66]; } else { const v = Number(String(t.value).replace(',', '.')); if (!isFinite(v) || v < 0) { toast('Valore non valido', 'err'); render(); return; } R[k] = k === 'k' ? Math.round(v) : v; } persistSettings(); render(); return; }
+      if (t.dataset && t.dataset.rtarget !== undefined) { const R = state.settings.riall; const raw = t.value.trim().replace(',', '.'); if (raw === '') delete R.targets[t.dataset.rtarget]; else { const v = Number(raw); if (!(v > 0)) { toast('Scrivi i giorni da raggiungere', 'err'); render(); return; } R.targets[t.dataset.rtarget] = v; } persistSettings(); render(); return; }
       if (t.id === 'fornSel') { state.forn = t.value; render(); return; }
       if (t.id === 'ltFornSel') { state.ltForn = t.value; render(); return; }
       if (t.dataset && t.dataset.ui) { state.settings.ui[t.dataset.ui] = t.value; applyTheme(); persistSettings(); return; }
@@ -1431,7 +1532,7 @@ const App = (() => {
         if (raw === '') delete state.settings.leadTimeRef[t.dataset.lt]; else if (v > 0) state.settings.leadTimeRef[t.dataset.lt] = v; else { toast('Inserisci un numero di giorni', 'err'); return; }
         t.classList.toggle('empty', raw === ''); persistSettings(); recompute(); renderNav(); return;
       }
-      if (t.id === 'impFile') { const f = t.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => { try { const s = JSON.parse(rd.result); if (!s.params || !s.fornitori) throw new Error('formato non riconosciuto'); s.ui = state.settings.ui; state.settings = s; persistSettings(); recompute(); render(); toast('Impostazioni importate', 'ok'); } catch (er) { toast('File non valido: ' + er.message, 'err'); } }; rd.readAsText(f); }
+      if (t.id === 'impFile') { const f = t.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => { try { const s = JSON.parse(rd.result); if (!s.params || !s.fornitori) throw new Error('formato non riconosciuto'); s.ui = state.settings.ui; state.settings = s; state.settings.riall = Object.assign({}, window.Riall.DEFAULTS, s.riall || {}); state.settings.riall.targets = state.settings.riall.targets || {}; persistSettings(); recompute(); render(); toast('Impostazioni importate', 'ok'); } catch (er) { toast('File non valido: ' + er.message, 'err'); } }; rd.readAsText(f); }
     });
     $('#search').addEventListener('input', (e) => { state.q = e.target.value; state.limit = 400; clearTimeout(bind._t); bind._t = setTimeout(() => { render(); const s = $('#search'); s.focus(); }, 120); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeDrawer(); closeModal(); } });
@@ -1448,11 +1549,12 @@ const App = (() => {
     state.settings = saved && saved.params ? saved : clone(window.DEFAULT_SETTINGS);
     state.settings.params = Object.assign({}, E.DEFAULT_PARAMS, state.settings.params);
     state.settings.ui = Object.assign({ theme: store.platform === 'web' ? 'sistema' : 'chiaro', density: 'comodo', cols: 'ess' }, window.__arUi || {}, state.settings.ui || {});
+    state.settings.riall = Object.assign({}, window.Riall.DEFAULTS, state.settings.riall || {}); state.settings.riall.targets = state.settings.riall.targets || {};
     applyTheme();
     const last = await store.loadLast();
     if (last && last.rows) { state.data = Object.assign({}, last, { rows: last.v === 2 ? unpackRows(last.rows) : last.rows.map((r) => r.slice(0, 69)) }); recompute(); }
     bind(); renderNav(); render();
-    if (store.syncSettings) store.syncSettings(state.settings, (remote) => { remote.ui = state.settings.ui; state.settings = remote; state.settings.params = Object.assign({}, E.DEFAULT_PARAMS, state.settings.params); recompute(); renderNav(); render(); });
+    if (store.syncSettings) store.syncSettings(state.settings, (remote) => { remote.ui = state.settings.ui; state.settings = remote; state.settings.riall = Object.assign({}, window.Riall.DEFAULTS, remote.riall || {}); state.settings.riall.targets = state.settings.riall.targets || {}; state.settings.params = Object.assign({}, E.DEFAULT_PARAMS, state.settings.params); recompute(); renderNav(); render(); });
     window.addEventListener('ar-sync', () => renderNav());
   }
   init();
