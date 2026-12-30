@@ -21,6 +21,7 @@ test('anticipation view, drawer, product/supplier copy and export data',async()=
  // Use the real local persistence API while keeping browser storage mock local and deterministic.
  memory.set('ar_settings',JSON.stringify({params:{weekend:'NO',filtri:'NO'},categorie:['BBB'],fornitori:[{code:'F001',lt:7}],leadTimeRef:{}}));
  memory.set('ar_last',JSON.stringify({v:1,name:'Test sintetico',loadedAt:Date.now(),headerRow:6,rows}));
+ vm.runInContext(fs.readFileSync(path.join(__dirname,'../operations.js'),'utf8'),ctx);
  vm.runInContext(fs.readFileSync(path.join(__dirname,'../app.js'),'utf8'),ctx);
  await new Promise(resolve=>setImmediate(resolve));
  vm.runInContext('App.go("anticipare")',ctx);
@@ -61,7 +62,7 @@ test('legacy saved report warns, re-import reads W/AA, persists both and restore
   const document={querySelector:node,createElement:()=>node(Symbol()),documentElement:{setAttribute(){}},addEventListener(type,fn){events[type]=fn}};
   const ctx={document,Intl,Date,Map,Set,Math,Number,String,Array,Object,Promise,console,TextEncoder,localStorage:{getItem:k=>memory.get(k)||null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)},setTimeout(fn,ms){if(ms===40)queueMicrotask(fn);return 1},clearTimeout(){},navigator:{clipboard:{writeText:async text=>{copied=text}}},addEventListener(){},dispatchEvent(){},Event:class{},XLSX:{read:()=>({SheetNames:['Sheet0'],Sheets:{Sheet0:sheet}}),utils:{decode_range:()=>({e:{r:6,c:68}}),encode_cell:({r,c})=>r+':'+c,encode_col:c=>String(c)}}};
   ctx.window=ctx;ctx.self=ctx;vm.createContext(ctx);
-  for(const name of ['lib.js','app.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../'+name),'utf8'),ctx);
+  for(const name of ['lib.js','operations.js','app.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../'+name),'utf8'),ctx);
   await new Promise(resolve=>setImmediate(resolve));
   const click=(selector,dataset)=>events.click({target:{closest:s=>s===selector?{dataset}:null,classList:{contains:()=>false}},preventDefault(){}});
   return {App:vm.runInContext("App",ctx),node,click,getCopied:()=>copied};
@@ -91,4 +92,72 @@ test('legacy saved report warns, re-import reads W/AA, persists both and restore
  memory.set('ar_last',JSON.stringify({...saved,v:2}));
  app=await start();assert.equal(app.App.state.data.orderNumbersNeedReload,false);
  assert.equal(app.App.state.res.all[0].order1,'69272');
+});
+
+test('operational workflow: register, independent alerts, defer, reminder, reload and reconciliation',async()=>{
+ const memory=new Map(),settings={params:{weekend:'NO',filtri:'NO'},categorie:['BBB'],fornitori:[{code:'F001',lt:7}],leadTimeRef:{}};
+ memory.set('ar_settings',JSON.stringify(settings));
+ const day=Math.floor(Date.now()/86400000)+25569;
+ const rows=[['P001','Ordine critico','69272',50,day-1,30],['P002','Consegna futura','69273',100,day+10,40]].map(([code,desc,id,qty,date,stock])=>{
+  const row=Array(69).fill(null);Object.entries({2:'F001',3:'Fornitore dimostrativo',4:'CT',7:'BBB',10:code,11:desc,13:80,14:stock,15:qty,20:1,22:id,23:qty,24:date,30:70,34:70,35:70}).forEach(([i,val])=>row[i]=val);return row;
+ });
+ memory.set('ar_last',JSON.stringify({v:1,name:'Report dimostrativo',loadedAt:Date.now(),headerRow:6,rows}));
+ async function start(){
+  const nodes=new Map(),events={};let copied='';
+  const node=sel=>{if(!nodes.has(sel))nodes.set(sel,{innerHTML:'',textContent:'',style:{},value:'',checked:false,dataset:{},classList:{add(){},remove(){},contains(){return false},toggle(){}},addEventListener(){},appendChild(child){if(sel==="#toasts")this.lastToast=child.textContent},remove(){},focus(){},click(){},scrollTop:0});return nodes.get(sel)};
+  const document={querySelector:node,createElement:()=>node(Symbol()),documentElement:{setAttribute(){}},addEventListener(type,fn){events[type]=fn}};
+  const ctx={document,Intl,Date,Map,Set,Math,Number,String,Array,Object,Promise,console,TextEncoder,localStorage:{getItem:k=>memory.get(k)||null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)},setTimeout(){return 1},clearTimeout(){},navigator:{clipboard:{writeText:async text=>{copied=text}}},addEventListener(){},dispatchEvent(){},Event:class{}};
+  ctx.window=ctx;ctx.self=ctx;vm.createContext(ctx);
+  for(const name of ['lib.js','operations.js','app.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../'+name),'utf8'),ctx);
+  await new Promise(resolve=>setImmediate(resolve));
+  return {App:vm.runInContext("App",ctx),Ops:ctx.Operations,node,click:(selector,dataset)=>events.click({target:{closest:s=>s===selector?{dataset}:null,classList:{contains:()=>false}},preventDefault(){}}),change:(dataset,checked)=>events.change({target:{dataset,checked}}),copied:()=>copied};
+ }
+ let a=await start();
+ const row0=a.App.state.res.all.find(r=>r._src===0),row1=a.App.state.res.all.find(r=>r._src===1),key0=a.Ops.key(row0),key1=a.Ops.key(row1),baseline=row0.U;
+ assert.match(a.node('#content').innerHTML,/La tua giornata/);
+ a.click('tr[data-row]',{row:'0'});assert.match(a.node('#drawer').innerHTML,/Gestione operativa/);
+ a.click('[data-op-action]',{opAction:'order',opKey:key0});
+ a.node('#opOrderNo').value='NEW123';a.node('#opQty').value='160';a.node('#opArrival').value='';a.node('#opMarkHandled').checked=true;a.node('#opNote').value='Ordine emesso oggi – prova';
+ a.node('#opSave').onclick();
+ assert.match(a.node('#drawer').innerHTML,/Ordine NEW123/,String(a.node('#toasts').lastToast)+' | '+memory.get('ar_operations_v1'));
+ assert.doesNotMatch(a.node('#content').innerHTML,/data-row="0"/);
+ assert.equal(a.App.state.res.all.find(r=>r._src===0).U,baseline);
+ // In the independent follow-up list, the overdue delivery remains actionable.
+ a.App.go('sollecitare');assert.match(a.node('#content').innerHTML,/data-row="0"/);
+ a.click('tr[data-row]',{row:'0'});
+ a.click('[data-op-action]',{opAction:'handled',opScope:'sollecitare',opKey:key0});
+ a.node('#opScope').value='sollecitare';a.node('#opNote').value='Sollecito inviato';a.node('#opSave').onclick();
+ assert.doesNotMatch(a.node('#content').innerHTML,/data-row="0"/);
+ a.change({opShow:''},true);assert.match(a.node('#content').innerHTML,/data-row="0"/);
+ a.click('tr[data-row]',{row:'0'});a.click('[data-op-action]',{opAction:'reopen',opScope:'sollecitare',opKey:key0});
+ a.change({opShow:''},false);assert.match(a.node('#content').innerHTML,/data-row="0"/);
+ // A note itself can select an operational change. Reopening retains the note.
+ a.click('tr[data-row]',{row:'0'});a.click('[data-op-action]',{opAction:'note',opKey:key0});
+ a.node('#opNoteStatus').value='handled';a.node('#opScope').value='sollecitare';a.node('#opNote').value='Richiamato per conferma';a.node('#opSave').onclick();
+ assert.doesNotMatch(a.node('#content').innerHTML,/data-row="0"/);
+ a.click('[data-op-action]',{opAction:'reopen',opScope:'sollecitare',opKey:key0});assert.match(a.node('#content').innerHTML,/data-row="0"/);
+ a.App.go('anticipare');a.click('tr[data-row]',{row:'1'});
+ a.click('[data-op-action]',{opAction:'defer',opScope:'anticipare',opKey:key1});
+ a.node('#opScope').value='anticipare';a.node('#opUntil').value=a.Ops.plusDays(a.Ops.day(),2);a.node('#opNote').value='Attesa risposta';a.node('#opSave').onclick();
+ assert.doesNotMatch(a.node('#content').innerHTML,/data-row="1"/);
+ // Free reminder works independently from product, including notification badge.
+ a.App.go('agenda');a.click('[data-op-new-rem]',{});
+ a.node('#opRemTitle').value='Richiamare fornitore test';a.node('#opRemDate').value=a.Ops.day();a.node('#opRemTime').value='';a.node('#opRemSupplier').value='Fornitore';a.node('#opRemNote').value='Confermare ordine';a.node('#opSave').onclick();
+ assert.match(a.node('#content').innerHTML,/Richiamare fornitore test/);
+ assert.match(a.node('#btnAgenda').innerHTML,/op-bell-count">1/);
+ let s=JSON.parse(memory.get(a.Ops.KEY));const reminder=s.reminders.find(r=>r.title==='Richiamare fornitore test');
+ a.click('[data-op-rem-action]',{opRemAction:'done',opRemId:reminder.id});
+ assert.doesNotMatch(a.node('#btnAgenda').innerHTML,/op-bell-count/);
+ a=await start();a.App.go('agenda');a.click('[data-op-tab]',{opTab:'register'});
+ assert.match(a.node('#content').innerHTML,/NEW123/);assert.match(a.node('#content').innerHTML,/Ordine emesso oggi/);
+ // Next report explicitly carries the order in AA (PC2). Inventory changes only by report quantities.
+ const report=JSON.parse(memory.get('ar_last'));const r=report.rows[0];r[26]='NEW123';r[27]=160;r[28]=day+5;r[15]=210;r[20]=2;memory.set('ar_last',JSON.stringify(report));
+ a=await start();assert.equal(a.App.state.res.all.find(r=>r._src===0).U,240);
+ s=JSON.parse(memory.get(a.Ops.KEY));const order=Object.values(s.records).flatMap(r=>r.events).find(e=>e.orderNo==='NEW123');assert(order.observedOn);
+ assert(s.reminders.find(r=>r.source?.kind==='orderCheck').done);
+ a.App.go('agenda');a.click('[data-op-tab]',{opTab:'register'});assert.match(a.node('#content').innerHTML,/Presente nel report/);
+ const sheets=a.App.buildSpec().sheets;assert(sheets.some(s=>s.name==='REGISTRO ATTIVITA'&&s.rows.some(r=>r.includes('NEW123'))));assert(sheets.some(s=>s.name==='PROMEMORIA'));
+ // Clearing report does not remove independent agenda.
+ memory.delete('ar_last');a=await start();assert.equal(a.App.state.res,null);
+ a.App.go('agenda');assert.match(a.node('#content').innerHTML,/Riprendi anticipo/);
 });

@@ -1,0 +1,74 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const Ops=require('../operations.js');
+const now=new Date(2026,11,30,10,30),today=Ops.day(now),tomorrow=Ops.plusDays(today,1);
+const row={C:'F01',D:'Fornitore',I:'P01',J:'Articolo',E:'CT',AD:'RIORDINA',anticipate:true,solicit:true,BJ:80,order1:'OLD',order2:''};
+test('note alone does not hide any alert; status is keyed independently by type',()=>{
+ const s=Ops.fresh();Ops.log(s,row,{kind:'note',note:'Telefonare',scope:'riordino'},now);
+ assert.equal(Ops.pending(s,row,'riordino',today),true);
+ Ops.log(s,row,{kind:'handled',scope:'riordino',note:'Ordine emesso'},now);
+ assert.equal(Ops.pending(s,row,'riordino',today),false);
+ assert.equal(Ops.pending(s,row,'sollecitare',today),true);
+ assert.equal(Ops.pending(s,row,'anticipare',today),true);
+ assert.equal(Ops.pending(s,row,'riordino',tomorrow),true);
+ assert.equal(Ops.get(s,{...row,AD:'OK',_src:18}).events.length,2);
+ assert.equal(Ops.get(s,{...row,E:'PA'}),null);
+});
+test('defer creates a linked reminder and status automatically expires on chosen date',()=>{
+ const s=Ops.fresh(),until=Ops.plusDays(today,3);
+ Ops.log(s,row,{kind:'defer',scope:'anticipare',until,note:'Richiamare il tre'},now);
+ assert.equal(Ops.status(s,row,'anticipare',today).kind,'defer');
+ assert.equal(Ops.status(s,row,'anticipare',until),null);
+ assert.equal(s.reminders.length,1);assert.equal(s.reminders[0].date,until);
+ assert.equal(Ops.due(s.reminders[0],new Date(until+'T07:00:00')),true);
+ Ops.log(s,row,{kind:'reopen',scope:'anticipare'},now);
+ assert.equal(Ops.pending(s,row,'anticipare',today),true);assert.equal(s.reminders[0].done,true);
+});
+test('manual order stored as history, only reorder handled, reconciliation matches W/AA number exactly',()=>{
+ const s=Ops.fresh(),arrival=Ops.plusDays(today,5);
+ const e=Ops.log(s,row,{kind:'order',orderNo:'00999',qty:160,arrival,note:'Emesso'},now);
+ assert.equal(e.qty,160);assert.equal(e.pallet,80);assert.equal(e.observedOn,null);
+ assert.equal(Ops.pending(s,row,'riordino',today),false);
+ assert.equal(Ops.pending(s,row,'sollecitare',today),true);
+ assert.equal(s.reminders.length,2);
+ assert.equal(Ops.reconcile(s,[{...row,order1:'999'}],now),false);
+ assert.equal(Ops.reconcile(s,[{...row,order2:'00999'}],new Date(tomorrow+'T10:00:00')),true);
+ assert.equal(e.observedOn,tomorrow);assert.equal(s.reminders.find(r=>r.source.kind==='orderCheck').done,true);
+ assert.equal(s.reminders.find(r=>r.source.kind==='delivery').done,false);
+ assert.equal(Ops.orderStatus(e,{...row,order2:'00999'}),'Presente nel report');
+ assert.equal(Ops.orderStatus(e,row),'Già rilevato nel report');
+ assert.equal(Ops.reconcile(s,[row],now),false);
+});
+test('invalid or duplicate order not accepted; cancelling reopens only own status and reminders',()=>{
+ const s=Ops.fresh();
+ assert.throws(()=>Ops.log(s,row,{kind:'order',orderNo:'',qty:80},now));
+ assert.throws(()=>Ops.log(s,row,{kind:'order',orderNo:'NO',qty:1.5},now));
+ const e=Ops.log(s,row,{kind:'order',orderNo:'69272',qty:80,markHandled:true},now);
+ assert.throws(()=>Ops.log(s,row,{kind:'order',orderNo:'69272',qty:80},now));
+ Ops.log(s,row,{kind:'handled',scope:'sollecitare'},now);
+ Ops.cancelOrder(s,row,e.id,now);
+ assert.equal(Ops.pending(s,row,'riordino',today),true);assert.equal(Ops.pending(s,row,'sollecitare',today),false);
+ assert.equal(e.cancelled,true);assert.equal(s.reminders.every(r=>r.done),true);
+ assert.equal(Ops.get(s,row).events[0].kind,'cancelOrder');
+ const e2=Ops.log(s,row,{kind:'order',orderNo:'69272',qty:80,markHandled:false},now);
+ assert.equal(Ops.pending(s,row,'riordino',today),true);
+ assert.equal(e2.markHandled,false);
+});
+test('reminders due by local date and hour, completion, reopening and postponement',()=>{
+ const s=Ops.fresh(),r=Ops.reminder(s,{title:'Chiamare',date:today,time:'11:00'},now);
+ assert.equal(Ops.due(r,now),false);assert.equal(Ops.due(r,new Date(today+'T11:00:00')),true);
+ Ops.changeReminder(s,r.id,'done',{},now);assert.equal(Ops.due(r,new Date(today+'T12:00:00')),false);
+ Ops.changeReminder(s,r.id,'reopen',{},now);assert.equal(Ops.due(r,new Date(today+'T12:00:00')),true);
+ Ops.changeReminder(s,r.id,'tomorrow',{},now);assert.equal(r.date,tomorrow);assert.equal(Ops.due(r,now),false);
+ Ops.changeReminder(s,r.id,'edit',{title:'Ricontattare',date:today,time:'09:00'},now);assert.equal(Ops.due(r,now),true);
+ assert.throws(()=>Ops.reminder(s,{title:'Data non valida',date:'2027-02-31'},now));
+ assert.throws(()=>Ops.log(s,row,{kind:'defer',scope:'anticipare',until:today},now));
+});
+test('archive serialization survives reload and never writes report quantities',()=>{
+ const s=Ops.fresh(),copy=JSON.stringify(row);
+ Ops.log(s,row,{kind:'order',orderNo:'1234',qty:80},now);
+ Ops.log(s,row,{kind:'handled',scope:'sollecitare'},now);
+ const restored=Ops.read(JSON.stringify(s));assert.equal(Ops.activeStatuses(restored,today).length,2);
+ assert.equal(Ops.allEvents(restored).length,2);assert.equal(JSON.stringify(row),copy);
+ assert.throws(()=>Ops.read('{"version":3}'));
+});

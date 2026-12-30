@@ -18,3 +18,12 @@ Primo utilizzo: importa il planner fornitori (fornitori, lead time, vincoli) e p
 - Le stime non garantiscono la consegna né sostituiscono il controllo del gestionale.
 
 Test: `node --test tests/*.test.cjs` (non servono dipendenze esterne).
+
+## Organizzazione operativa
+
+- **Oggi** mostra riordini, anticipi e solleciti ancora da gestire, i promemoria in scadenza e le attività gestite/rinviate. Il conteggio operativo è distinto dal calcolo originale.
+- Nella scheda prodotto: aggiungi una nota (solo nota, gestito oggi o rinvio con promemoria), registra un ordine già emesso, riapri un alert o crea un promemoria. Ogni stato riguarda un solo tipo di alert, non l'intero prodotto. I gestiti di oggi ritornano domani se il report li segnala ancora; i rinvii scadono alla data scelta.
+- Un ordine manuale richiede numero e colli; la consegna prevista è facoltativa. Il numero viene cercato in W/AA al caricamento dei report. I colli manuali non sono sommati alla giacenza/posizione d'inventario: il report del gestionale resta la fonte delle quantità, evitando doppioni. Il riscontro del numero non certifica l'arrivo fisico.
+- **Agenda**: promemoria liberi o collegati all'articolo, facoltativamente con orario, note, giornalieri e arretrati, azioni Fatto/Riapri/Domani/Modifica; registro di ordini e note, e stato operativo recuperabile anche senza report. L'esportazione Excel include Registro attività e Promemoria; l'esportazione Riordino mantiene gli alert calcolati e indica separatamente gli stati operativi.
+- I promemoria di verifica ordine e consegna sono automatici; il primo viene completato se il numero appare nelle due PC del report. Se non appare (anche se il gestionale mostra ulteriori ordini non dettagliati), resta da verificare.
+- Attività e promemoria sono conservati nel localStorage dello stesso browser, indipendentemente dai file importati e dalle impostazioni. Non c'è sincronizzazione tra dispositivi né scrittura nel gestionale. La campanella segnala promemoria dovuti; le notifiche desktop sono facoltative e richiedono permesso, con la pagina aperta. Esporta periodicamente il registro per conservarne una copia.
