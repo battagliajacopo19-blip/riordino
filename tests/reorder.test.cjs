@@ -28,7 +28,7 @@ test('missing pallet information never falls back to loose cases',()=>{
 test('late receipt cannot hide first stockout; actual scheduled order identified',()=>{
  const r=item({stock:40,pc1:100,dt1:today+9,order1:'69272'});
  assert.equal(r.W,4);assert.equal(r.Y,14);assert.equal(r.scheduledCoverage,4);assert.equal(r.riskDate,today+4);assert.equal(r.gapDays,5);assert.equal(r.gapColli,50);
- assert.equal(r.anticipatedOrder.id,'69272');assert.equal(r.anticipateBy,today+4);assert.equal(r.order1,'69272');
+ assert.equal(r.anticipatedOrder.id,'69272');assert.equal(r.anticipateBy,today+3);assert.equal(r.anticipateRecommended,today+3);assert.equal(r.order1,'69272');
 });
 test('timely delivery avoids projected shortage, but low current coverage is flagged separately',()=>{
  const res=fixture({stock:40,pc1:200,dt1:today+3,order1:'00123'});
@@ -77,7 +77,7 @@ test('Balconi regression: PC1 overdue is retained; no redundant order, only foll
  assert.equal(r.stockoutProjected,today+7);assert.equal(r.solicitRisk,true);
  assert.equal(r.solicit,true);assert.equal(r.anticipate,false);assert.equal(r.urgent,false);
  assert.equal(r.AD,'OK');assert.equal(r.rawNeed,0);assert.equal(r.AE,null);assert.equal(r.AQ,null);
- assert.equal(res.counts.daSollecitare,1);assert.equal(res.counts.daAnticipare,0);
+ assert.equal(res.counts.daSollecitare,1);assert.equal(res.counts.daAnticipare,0);assert.equal(r.solicitBy,today+6);assert.equal(r.solicitRecommended,today+6);
  assert.equal(res.solicitations[0].followupOrders[0].id,'BAL-PC1');
 });
 test('sollecito and real net reorder may coexist if open quantity does not cover target',()=>{
@@ -94,4 +94,23 @@ test('an overdue order alone is still solicited when there is plenty of current 
  const r=item({stock:500,pc1:50,dt1:today-2,order1:'LATE'});
  assert.equal(r.solicit,true);assert.equal(r.solicitRisk,false);assert.equal(r.rawNeed,0);
  assert.equal(r.anticipate,false);assert.equal(r.overdueOrders[0].date,today-2);
+});
+
+test('advance before depletion respects weekends and does not ask for a past date',()=>{
+ const r=item({stock:40,lt:7,weekend:'SI',pc1:100,dt1:today+9});
+ // First depletion is Sunday Jan 3; request Friday Jan 1 (weekend rule only).
+ assert.equal(r.riskDate,today+4);assert.equal(r.anticipateBy,today+2);assert.equal(r.anticipateRecommended,today+2);
+ const empty=item({stock:0,pc1:100,dt1:today+3});assert.equal(empty.anticipateBy,today-1);assert.equal(empty.anticipateRecommended,today);assert.equal(empty.anticipateMissed,true);
+});
+test('pre-alert keeps a delivery already within the prudent deadline',()=>{
+ const r=item({stock:50,pc1:200,dt1:today+2});
+ assert.equal(r.anticipate,true);assert.equal(r.urgent,false);assert.equal(r.advanceAlreadyTimely,true);assert.equal(r.anticipateRecommended,today+2);
+});
+test('pre-alert requests earlier delivery if current date leaves no safety day',()=>{
+ const r=item({stock:40,pc1:200,dt1:today+4});
+ assert.equal(r.anticipate,true);assert.equal(r.urgent,false);assert.equal(r.advanceAlreadyTimely,false);assert.equal(r.anticipateRecommended,today+3);
+});
+test('existing timely receipt is not misidentified as solution for a later shortage',()=>{
+ const r=item({stock:20,pc1:20,dt1:today+1});
+ assert.equal(r.urgent,true);assert.equal(r.advanceOrder,null);assert.equal(r.anticipateRecommended,today+3);
 });

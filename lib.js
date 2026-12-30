@@ -11,6 +11,15 @@ const workingOnOrAfter=day=>v(day)<6?day:B(day,1);
 const workingOnOrBefore=day=>v(day)<6?day:B(day,-1);
 const arrivalDate=(day,lt,weekdays)=>weekdays?B(workingOnOrAfter(day),Math.ceil(lt)):day+Math.ceil(lt);
 const orderDeadline=(day,lt,weekdays)=>weekdays?B(workingOnOrBefore(day),-Math.ceil(lt)):day-Math.ceil(lt);
+// Prefer arrival at least one calendar day before depletion. Respect the existing
+// working-day setting, but never silently propose a date that has already passed.
+const safeDelivery=(stockout,today,weekdays)=>{
+ if(stockout===null)return {date:null,limit:null,missed:false};
+ const marginDay=stockout-1;
+ const limit=weekdays?workingOnOrBefore(marginDay):marginDay;
+ const firstPossible=weekdays?workingOnOrAfter(today):today;
+ return {date:Math.max(limit,firstPossible),limit,missed:limit<firstPossible};
+};
 
 // Demand is in calendar days (weekly consumption / 7); lead time retains the configured working-day convention.
 // Receipts scheduled before today or without a reliable date are open orders, not immediately available stock.
@@ -115,7 +124,21 @@ n.nextOrder=proj.valid[0]||null;
 n.gapDays=gap?gap.days:leadGap?I-n.bestCoverage:0;
 n.gapColli=gap?gap.missing:leadGap?b((I-n.bestCoverage)*S):0;
 n.riskDate=gap?i+Math.floor(gap.start-i+1e-9):n.stockoutIfFollowup;
-n.anticipateBy=n.riskDate===null?null:(P?workingOnOrBefore(n.riskDate):n.riskDate);
+// For a pre-alert, evaluate the stock immediately before the first scheduled receipt,
+// not the eventual expiry after that same receipt has already replenished inventory.
+n.advanceOrder=n.anticipatedOrder||(!n.urgent?n.nextOrder:null);
+const advanceExpiry=n.urgent?n.riskDate:n.stockoutCurrent;
+const advance=safeDelivery(advanceExpiry,i,P);
+n.anticipateBy=n.anticipate?advance.limit:null;
+n.anticipateRecommended=n.anticipate?advance.date:null;
+n.anticipateMissed=n.anticipate&&advance.missed;
+n.advanceAlreadyTimely=!!(n.anticipate&&n.advanceOrder&&advance.limit!==null&&n.advanceOrder.date<=advance.limit);
+// No need to pull a timely delivery forward just because its referenza is in pre-alert.
+if(n.advanceAlreadyTimely)n.anticipateRecommended=n.advanceOrder.date;
+const followup=safeDelivery(n.stockoutProjected,i,P);
+n.solicitBy=n.solicit?followup.limit:null;
+n.solicitRecommended=n.solicit?(n.solicitRisk?followup.date:n.overdueQty>0?n.earliestOrder:followup.date):null;
+n.solicitMissed=n.solicit&&n.solicitRisk&&followup.missed;
 if(O<=0)n.AD="NESSUN CONSUMO";
 else if(n.reorderMargin===null)n.AD="";
 else if(n.reorderMargin<BUFFER&&n.rawNeed>0)n.AD="RIORDINA";
